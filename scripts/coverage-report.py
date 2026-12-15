@@ -89,6 +89,8 @@ def main():
     demangled = run(['llvm-cxxfilt-20', *symbols], capture_output=True, text=True).stdout.splitlines() if names else []
     displays = dict(zip(names, demangled))
     allowlist = json.loads((ROOT / 'tests/scenarios/coverage-allowlist.json').read_text())
+    for path in sorted((ROOT / 'modules').glob('*/tests/scenarios/coverage-allowlist.json')):
+        allowlist |= {f'modules/{path.parents[2].name}/{key}': reason for key, reason in json.loads(path.read_text()).items()}
     if not isinstance(allowlist, dict) or any(not isinstance(key, str) or not isinstance(reason, str)
                                                or not re.fullmatch(r'[^.!?]+[.!?]', reason.strip())
                                                for key, reason in allowlist.items()):

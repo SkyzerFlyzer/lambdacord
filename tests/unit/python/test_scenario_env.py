@@ -184,8 +184,7 @@ def test_module_scenario_environment_matches_terraform():
         terraform = '\n'.join(file.read_text() for file in sorted((module / 'terraform').glob('*.tf')))
         manifest = json.loads((module / 'module.manifest.json').read_text())
         env = json.loads(path.read_text())
-        from lib.scenario import module_lambda_name
-        functions = [module_lambda_name(module / function) for function in manifest.get('lambdas', [])]
+        functions = [Path(function).name for function in manifest.get('lambdas', [])]
         assert not set(env.get('lambdas', {})) - set(functions), f'{path}: unknown Lambda environment'
         for name in functions:
             assert not missing_env(env, terraform, name), f'{path}: {name}: {missing_env(env, terraform, name)}'

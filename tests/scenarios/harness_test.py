@@ -13,9 +13,13 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/lib"))
 
 from .lib.dynamodb import DynamoLocal, credentials
-from .lib.mock_server import MOCK_BACKLOG, HttpServer, MockServer, MockState, TcpServer
-from .lib import cache, runtime, scenario, worker
+from .lib.mock_server import MOCK_BACKLOG, SERVICES, HttpServer, MockServer, MockState, TcpServer
+from .lib import cache, discord, runtime, scenario, worker
 from .lib.assertions import check_requests, matches
+
+
+def stub_catalog(**values):
+    return SimpleNamespace(**({'tables': {}, 'services': SERVICES, 'mock_env': {}} | values))
 
 
 @pytest.mark.parametrize("server_class", [HttpServer, TcpServer])
@@ -152,21 +156,21 @@ def request(server, path, payload=None, headers=None):
 
 
 def test_unmatched_requests_fail_the_scenario(tmp_path):
-    with MockServer(tmp_path) as server:
+    with MockServer(tmp_path, services={*SERVICES, "demo"}) as server:
         server.state = MockState([])
-        status, _ = request(server, "/nitrado/ping")
+        status, _ = request(server, "/demo/ping")
         assert status == 500
-        assert server.state.errors == ["unmatched outbound call: nitrado GET /ping"]
+        assert server.state.errors == ["unmatched outbound call: demo GET /ping"]
 
 
 def test_response_sequence_injects_a_connection_reset(tmp_path):
-    rules = [{"service": "nitrado", "method": "GET", "path": "^/ping$",
+    rules = [{"service": "demo", "method": "GET", "path": "^/ping$",
               "responses": [{"fault": "reset"}, {"body": {"status": "success"}}]}]
-    with MockServer(tmp_path) as server:
-        server.state = MockState(rules)
+    with MockServer(tmp_path, services={*SERVICES, "demo"}) as server:
+        server.state = MockState(rules, services={*SERVICES, "demo"})
         with pytest.raises((OSError, urllib.error.URLError)):
-            request(server, "/nitrado/ping")
-        assert request(server, "/nitrado/ping") == (200, b'{"status": "success"}')
+            request(server, "/demo/ping")
+        assert request(server, "/demo/ping") == (200, b'{"status": "success"}')
         assert server.state.errors == []
 
 
@@ -216,7 +220,7 @@ def test_scenario_cleans_its_dynamodb_tables(tmp_path, fail):
         'expect': {'responses': [{'body': {'ok': True}}]},
     }
     with DynamoLocal() as database:
-        instance = worker.Worker(0, 'cleanup', SimpleNamespace(tables={'cleanup-test': table}), database, {})
+        instance = worker.Worker(0, 'cleanup', stub_catalog(tables={'cleanup-test': table}), database, {})
         instance.mock = SimpleNamespace(state=None)
         if fail:
             def step(*_):
@@ -238,15 +242,47 @@ def test_scenario_cleans_its_dynamodb_tables(tmp_path, fail):
 def test_http_mocks_use_ipv4_gateway(monkeypatch):
     monkeypatch.setattr(worker, 'rcon_host_address', lambda: '192.0.2.1')
     instance = worker.Worker.__new__(worker.Worker)
+    instance.catalog = stub_catalog(mock_env={'DEMO_API_BASE_URL': '{{mock}}/demo'})
     instance.mock = SimpleNamespace(host='host.docker.internal', http_port=1234, rcon_port=4321)
     instance.access_key = 'ScenarioTest'
     instance.public_key = 'public-key'
     assert instance.endpoints('mock') == 'http://192.0.2.1:1234'
     assert '192.0.2.1' in instance.base_env()['NO_PROXY'].split(',')
+    assert instance.base_env()['DEMO_API_BASE_URL'] == 'http://192.0.2.1:1234/demo'
+
+
+@pytest.mark.parametrize('field, value', [('custom_id', 'x' * 101), ('value', 'x' * 4001), ('max_length', 5000)])
+@pytest.mark.parametrize('wrap', [lambda item: {'type': 1, 'components': [item]},
+                                  lambda item: {'type': 18, 'label': 'Name', 'component': item}], ids=['row', 'label'])
+def test_modal_limits_apply_to_wrapped_inputs(wrap, field, value):
+    item = {'type': 4, 'custom_id': 'name', 'style': 1}
+    discord.check_modal({'title': 'Form', 'custom_id': 'form', 'components': [wrap(item)]})
+    with pytest.raises(runtime.TestFailure):
+        discord.check_modal({'title': 'Form', 'custom_id': 'form', 'components': [wrap(item | {field: value})]})
+
+
+def test_module_mocks_are_declared_by_the_module(tmp_path):
+    catalog = scenario.Catalog.__new__(scenario.Catalog)
+    catalog.services, catalog.mock_env = set(SERVICES), {}
+    path = tmp_path / 'mocks.json'
+    catalog.load_mocks(path)
+    assert catalog.services == SERVICES
+    with pytest.raises(runtime.TestFailure, match='unknown mock service'):
+        MockState([{'service': 'demo', 'method': 'GET', 'path': '/'}], services=catalog.services)
+    path.write_text(json.dumps({'services': ['demo'], 'env': {'DEMO_URL': '{{mock}}/demo'}}))
+    catalog.load_mocks(path)
+    MockState([{'service': 'demo', 'method': 'GET', 'path': '/'}], services=catalog.services)
+    assert catalog.mock_env == {'DEMO_URL': '{{mock}}/demo'}
+    path.write_text(json.dumps({'env': {'DEMO_URL': '{{mock}}/other'}}))
+    with pytest.raises(runtime.TestFailure, match='conflicting mock endpoints'):
+        catalog.load_mocks(path)
+    path.write_text(json.dumps({'service': ['demo']}))
+    with pytest.raises(runtime.TestFailure, match='may only contain'):
+        catalog.load_mocks(path)
 
 
 def run_stub_scenario(tmp_path, data, response, forwarded=False):
-    instance = worker.Worker(0, 'wiring', SimpleNamespace(tables={}), None, {})
+    instance = worker.Worker(0, 'wiring', stub_catalog(), None, {})
     instance.mock = SimpleNamespace(state=None)
     def step(*_):
         if forwarded:
@@ -506,10 +542,19 @@ def test_static_baseline_tightening_checks_union(tmp_path):
     (reports / 'two.json').write_text('[]')
     result = subprocess.run(command, capture_output=True, text=True)
     assert result.returncode == 1 and '1 findings, baseline 2' in result.stderr
-    (static / 'baseline.json').write_text(json.dumps([{'file': 'src/include/shared.hpp', 'check': 'warning', 'count': 1}, {'file': 'modules/demo/a.cpp', 'check': 'warning', 'count': 1}]))
+    (static / 'baseline.json').write_text(json.dumps([{'file': 'src/include/shared.hpp', 'check': 'warning', 'count': 1}]))
+    module = root / 'modules/demo'
+    module.mkdir(parents=True)
+    (module / 'static-baseline.json').write_text(json.dumps([{'file': 'a.cpp', 'check': 'warning', 'count': 1}]))
     assert subprocess.run([*command, '--root-only'], capture_output=True).returncode == 0
     assert subprocess.run([*command, '--partial'], capture_output=True).returncode == 0
-    assert subprocess.run(command, capture_output=True).returncode == 1
+    result = subprocess.run(command, capture_output=True, text=True)
+    assert result.returncode == 1 and 'modules/demo/a.cpp: warning: 0 findings, baseline 1' in result.stderr
+    (reports / 'one.json').write_text(json.dumps([['modules/demo/a.cpp', 'warning', 1, 1], ['src/b.cpp', 'warning', 1, 1]]))
+    assert subprocess.run([*command[:2], '--write-baseline'], capture_output=True).returncode == 0
+    assert json.loads((module / 'static-baseline.json').read_text()) == [{'file': 'a.cpp', 'check': 'warning', 'count': 1}]
+    assert json.loads((static / 'baseline.json').read_text()) == [{'file': 'src/b.cpp', 'check': 'warning', 'count': 1}]
+    assert subprocess.run(command, capture_output=True).returncode == 0
 
 
 def test_scenario_cache_distinguishes_names(tmp_path, monkeypatch):
@@ -521,13 +566,13 @@ def test_scenario_cache_distinguishes_names(tmp_path, monkeypatch):
     assert cache.key(None, first) != cache.key(None, second)
 
 
-@pytest.mark.parametrize('game, expected', [('ase', 'enabled'), ('asa', 'default')])
+@pytest.mark.parametrize('game, expected', [('first', 'enabled'), ('second', 'default')])
 def test_game_environment_and_runtime_timeout_reach_container(tmp_path, game, expected):
     data = {'lambda': 'fixture', 'env': {'MODE': 'default'},
-            'env_by_game': {'ase': {'MODE': 'enabled'}}, 'lambda_timeout_s': 9,
+            'env_by_game': {'first': {'MODE': 'enabled'}}, 'lambda_timeout_s': 9,
             'steps': [{'event': {}, 'lambda_timeout_s': 5,
-                       'env_by_game': {'ase': {'STEP_MODE': 'step-ase'}}}], 'expect': {}}
-    instance = worker.Worker(0, 'game-env', SimpleNamespace(tables={}), None, {})
+                       'env_by_game': {'first': {'STEP_MODE': 'step-first'}}}], 'expect': {}}
+    instance = worker.Worker(0, 'game-env', stub_catalog(), None, {})
     instance.mock = SimpleNamespace(state=None)
     instance.key = None
     observed = []
@@ -538,8 +583,8 @@ def test_game_environment_and_runtime_timeout_reach_container(tmp_path, game, ex
     instance.invoke = lambda *_: {'body': {'ok': True}}
     instance.run_scenario(scenario.Scenario('game-env', tmp_path / 'case.json', data, {'game_key': game}), 0)
     expected_env = {'MODE': expected, 'AWS_LAMBDA_FUNCTION_TIMEOUT': '5'}
-    if game == 'ase':
-        expected_env['STEP_MODE'] = 'step-ase'
+    if game == 'first':
+        expected_env['STEP_MODE'] = 'step-first'
     assert observed == [('fixture', expected_env)]
 
 

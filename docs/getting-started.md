@@ -30,8 +30,8 @@ directory (or manifest path) separately:
 
 ```bash
 scripts/build-all-lambdas.sh \
-  --module-path modules/nitrado-core \
-  --module-path modules/ark-survival-ascended
+  --module-path modules/first-module \
+  --module-path modules/second-module
 ```
 
 The five framework/router Lambdas are always built. With no `--module-path`,

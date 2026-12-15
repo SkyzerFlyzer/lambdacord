@@ -9,7 +9,7 @@ Usage:
 Examples:
   scripts/terraform-deploy.sh plan
   scripts/terraform-deploy.sh apply
-  scripts/terraform-deploy.sh apply --module-path modules/nitrado-core --module-path modules/ark-survival-ascended
+  scripts/terraform-deploy.sh apply --module-path modules/first-module --module-path modules/second-module
   scripts/terraform-deploy.sh apply --auto-approve
   scripts/terraform-deploy.sh plan --skip-build -- -var-file=my.tfvars
 

@@ -16,7 +16,7 @@ from .discord import check_message, check_modal, contains_secret
 from .dynamodb import REGION
 from .mock_server import MockServer, MockState
 from .runtime import FIXTURES_DIR, REPO_ROOT, LambdaContainer, TestFailure, generate_ed25519_keypair, rcon_host_address
-from .scenario import Scenario, Templates, game_lookup, resolve_event
+from .scenario import Scenario, Templates, expand, game_lookup, resolve_event
 
 
 def decode(text):
@@ -100,7 +100,7 @@ class Worker:
         self.resources = ExitStack()
         try:
             directory = self.resources.enter_context(TemporaryDirectory(prefix="discord-scenarios-"))
-            self.mock = self.resources.enter_context(MockServer(Path(directory)))
+            self.mock = self.resources.enter_context(MockServer(Path(directory), services=self.catalog.services))
             self.key, self.public_key = generate_ed25519_keypair(Path(directory))
             return self
         except BaseException:
@@ -137,13 +137,7 @@ class Worker:
             "AWS_SCHEDULER_ENDPOINT": endpoint,
             "DISCORD_PUBLIC_KEY": self.public_key,
             "DISCORD_API_BASE_URL": endpoint + "/discord/api/v10",
-            "NITRADO_API_BASE_URL": endpoint + "/nitrado",
-            "NITRADO_OAUTH_TOKEN_URL": endpoint + "/nitrado_oauth/oauth/v2/token",
-            "NITRADO_OAUTH_IDENTITY_URL": endpoint + "/nitrado_oauth/token",
-            "NITRADO_OAUTH_AUTHORIZE_URL": endpoint + "/nitrado_oauth/oauth/v2/auth",
-            "CURSEFORGE_API_BASE_URL": endpoint + "/curseforge/v1",
-            "STEAM_WORKSHOP_DETAILS_URL": endpoint + "/steam/ISteamRemoteStorage/GetPublishedFileDetails/v1/",
-            "STEAM_WORKSHOP_QUERY_URL": endpoint + "/steam/IPublishedFileService/QueryFiles/v1/",
+            **expand(self.catalog.mock_env, self.endpoints),
             "http_proxy": endpoint,
             "https_proxy": endpoint,
             "HTTP_PROXY": endpoint,
@@ -308,7 +302,8 @@ class Worker:
         oauth_client_secrets.discard("")
         state = MockState(data.get("mocks", []), secrets=secrets,
                           discord_v2=seed.get("discord_v2", []), ssm=ssm,
-                          proxy=self.proxy, forward=self.forward, oauth_client_secrets=oauth_client_secrets)
+                          proxy=self.proxy, forward=self.forward, oauth_client_secrets=oauth_client_secrets,
+                          services=self.catalog.services)
         self.mock.state = state
         try:
             if seed.get("dynamodb"):

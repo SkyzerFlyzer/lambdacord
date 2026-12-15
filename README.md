@@ -41,8 +41,8 @@ To build and deploy only a chosen module set, repeat `--module-path` on both
 commands (the framework router Lambdas are always included):
 
 ```bash
-scripts/build-all-lambdas.sh --module-path modules/nitrado-core --module-path modules/ark-survival-ascended
-scripts/terraform-deploy.sh apply --module-path modules/nitrado-core --module-path modules/ark-survival-ascended
+scripts/build-all-lambdas.sh --module-path modules/first-module --module-path modules/second-module
+scripts/terraform-deploy.sh apply --module-path modules/first-module --module-path modules/second-module
 ```
 
 Run the fast unit tests:

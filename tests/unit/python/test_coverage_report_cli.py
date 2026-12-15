@@ -66,6 +66,9 @@ def run_report(tmp_path, allowlist, full):
     (coverage / 'started' / 'first.zip').touch()
     (root / 'tests' / 'scenarios').mkdir(parents=True)
     (root / 'tests' / 'scenarios' / 'coverage-allowlist.json').write_text(json.dumps(allowlist))
+    module = root / 'modules' / 'demo' / 'tests' / 'scenarios'
+    module.mkdir(parents=True)
+    (module / 'coverage-allowlist.json').write_text(json.dumps({'include/absent.hpp:gone()': 'Reason.'}))
     (root / 'src' / 'include').mkdir(parents=True)
     bin_dir = root / 'bin'
     bin_dir.mkdir()
@@ -101,7 +104,8 @@ def test_allowlist_keys_by_path_and_demangled_name_and_judges_only_measured_func
     assert stale == ['Stale coverage allowlist entry: src/include/example.hpp:used()']
     result, _ = run_report(tmp_path / 'full', allowlist, full=True)
     stale = [line for line in result.stderr.splitlines() if line.startswith('Stale')]
-    assert stale == ['Stale coverage allowlist entry: src/include/absent.hpp:gone()',
+    assert stale == ['Stale coverage allowlist entry: modules/demo/include/absent.hpp:gone()',
+                     'Stale coverage allowlist entry: src/include/absent.hpp:gone()',
                      'Stale coverage allowlist entry: src/include/example.hpp:used()']
 
 

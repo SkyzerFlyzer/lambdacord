@@ -32,9 +32,9 @@ inline bool sync_route_listed(const std::string& csv, const json& interaction) {
         if (interaction.at("type") == 2) {
             const auto& data = interaction.at("data");
             if (data.contains("type") && data.at("type") != 1) return false;
-            key = application_command_path(interaction);
+            key = "commands:" + application_command_path(interaction);
         } else if (interaction.at("type") == 3) {
-            key = component_prefix(interaction.at("data").at("custom_id").get<std::string>());
+            key = "components:" + component_prefix(interaction.at("data").at("custom_id").get<std::string>());
         } else {
             return false;
         }

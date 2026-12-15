@@ -9,6 +9,4 @@ tags = {
   Environment = "dev"
 }
 
-# Nitrado module token keyring (generate each 64-character hex key securely).
-# nitrado_oauth_token_keys       = "k1:<64-lowercase-hex-characters>"
-# nitrado_oauth_token_key_active = "k1"
+# Installed modules add their own variables; see each module's terraform.tfvars.example.

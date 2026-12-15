@@ -1,7 +1,7 @@
 {
   "lambda": "discord-interactions",
   "env": {
-    "DISCORD_SYNC_RESPONSE_ROUTES": "open"
+    "DISCORD_SYNC_RESPONSE_ROUTES": "commands:open"
   },
   "mocks": [
     {

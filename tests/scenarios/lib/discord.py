@@ -126,7 +126,7 @@ def check_modal(data):
         length(component.get("value", ""), 4000, "modal input value")
         if component.get("max_length", 4000) > 4000:
             raise TestFailure("Discord modal input exceeds 4000 characters")
-        for child in component.get("components", []):
+        for child in [*component.get("components", []), *filter(None, [component.get("component")])]:
             check_component(child)
     for row in rows:
         check_component(row)

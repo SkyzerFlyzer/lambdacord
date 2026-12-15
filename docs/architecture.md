@@ -104,7 +104,8 @@ A `commands` or `components` object route may set `"respond": "sync"` to
 open a form as the initial interaction response. Other route kinds reject it;
 it cannot coexist with `ephemeral_defer`, even when that flag is false.
 Rerun `scripts/generate-terraform-modules.py` after changing the option. The
-merged full command paths and component prefixes become
+merged full command paths and component prefixes, each marked with its kind
+(`commands:form open`, `components:form`), become
 `DISCORD_SYNC_RESPONSE_ROUTES` on ingress (omitted when empty).
 
 Ingress adds `"__lambdacord_sync": true` and invokes the existing router,

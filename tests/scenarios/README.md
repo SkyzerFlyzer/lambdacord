@@ -5,7 +5,7 @@ scenarios with Docker and Python 3.9 or newer.
 
 ```sh
 python3 tests/scenarios/run.py
-python3 tests/scenarios/run.py --module-path modules/nitrado-core --scenario '*ping*' -j 4
+python3 tests/scenarios/run.py --module-path modules/first-module --scenario '*ping*' -j 4
 python3 -m pytest tests/scenarios/harness_test.py
 ```
 
@@ -30,7 +30,7 @@ HTTP and RCON mocks use Docker's IPv4 host gateway from Lambda containers and, l
 
 The runner discovers JSON files under the root and selected modules'
 `tests/scenarios/` directories. It reserves `env.json`, `tables.json`,
-`game.json`, `families.json`, and `coverage-allowlist.json`, plus the
+`game.json`, `families.json`, `mocks.json`, and `coverage-allowlist.json`, plus the
 `lib/` and `regressions/fixtures/` subtrees.
 Failures include recent worker logs with seeded secrets redacted.
 
@@ -44,11 +44,16 @@ also covered. Use `{}` to require individual
 coverage throughout a module. Coverage is checked across the discovered files
 before the glob filters what runs.
 
-Shared ARK scenarios live in `modules/ark-shared/tests/scenarios/`. The runner
-expands each shared scenario once per selected game with a `game.json` object.
-The object's keys supply bindings such as `{{game.lambdas.poller}}` and
-`{{game.command_group}}`. The expanded name includes the game, for example
-`ark-shared/ark-survival-ascended/pollers/dispatcher`.
+Modules can share scenarios. A module's `game.json` lists folders under `modules/` in
+`shared_scenarios`, and the runner expands each of their scenarios once per module that lists them.
+The object's other keys supply bindings such as `{{game.lambdas.poller}}` and
+`{{game.command_group}}`. The expanded name includes both, for example
+`shared-module/first-module/pollers/dispatcher`.
+
+A module that calls an external API declares it in `mocks.json`: `services` names the mock
+services, and `env` points the module's base URL variables at them, for example
+`{"services": ["example"], "env": {"EXAMPLE_API_BASE_URL": "{{mock}}/example"}}`. Every installed
+module's services and variables are available to all scenarios.
 
 ## Scenario fields
 
@@ -125,7 +130,7 @@ redirects.
 | Service | Paths and responses |
 |---|---|
 | `discord` | Paths begin at `/api/v10` by default. The mock records GET, POST, PATCH, PUT, and DELETE requests and parses JSON and form bodies. Message writes must use embeds or a Components V2 container, respect size limits, and contain valid UTF-8. Seed the path of an existing V2 message when an edit omits its flag. |
-| `nitrado`, `nitrado_oauth`, `steam`, `curseforge` | Paths include the provider's own route and query string. Form bodies are parsed into field maps. |
+| Services from a module's `mocks.json` | Paths include the provider's own route and query string. Form bodies are parsed into field maps. |
 | `ssm` | POST `/GetParameter`. A seeded name supplies a SecureString response unless an explicit rule applies first; every read of a seeded SecureString must set `WithDecryption` to `true`. |
 | `scheduler` | POST and DELETE under `/schedules/`. Use 409 for an existing schedule and 404 for a missing one. |
 | `lambda` | POST `/2015-03-31/functions/<name>/invocations`. `"forward": true` invokes the actual target through the emulator. Optional `target`, `env`, `env_by_game`, and `lambda_timeout_s` override the target name, environment and emulator timeout. RequestResponse returns the result immediately. Event returns 202 and delivers the payload after the caller returns. |

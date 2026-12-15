@@ -193,6 +193,13 @@ def test_sync_route_rules(tree, capsys):
         assert expected in capsys.readouterr().err
 
 
+def test_sync_routes_keep_their_kind_when_keys_match():
+    generator = load("generate-terraform-modules")
+    sync = {"lambda": "worker", "respond": "sync"}
+    routes = {"commands": {"settings": "worker", "form open": sync}, "components": {"settings": sync}}
+    assert generator.sync_response_csv([{"manifest": {"routes": routes}}]) == "commands:form open,components:settings"
+
+
 def test_generator_budget_rules(tree, capsys):
     cli = load("generate-terraform-modules")
     path = tree / "modules/demo/module.manifest.json"
@@ -261,7 +268,7 @@ def test_generated_route_values(tree, capsys):
     (directory / "module.manifest.json").write_text(json.dumps(manifest))
     assert cli.main(["--repo-root", str(tree)]) == 0
     contents = (tree / "infra/terraform/generated_modules.tf").read_text()
-    assert 'discord_sync_response_routes = "form"' in contents
+    assert 'discord_sync_response_routes = "commands:form"' in contents
     assert 'discord_ephemeral_defer_modal_routes = "private"' in contents
     assert '"form" = "worker"' in contents
     capsys.readouterr()
@@ -403,11 +410,11 @@ def test_generated_ingress_route_rules(tree, capsys):
     assert cli.main(args) == 0
     contents = (tree / "infra/terraform/generated_modules.tf").read_text()
     assert 'discord_ephemeral_defer_routes = "Pin Message,Report User,alpha,zebra"' in contents
-    assert 'discord_sync_response_routes = "button,form"' in contents
+    assert 'discord_sync_response_routes = "commands:form,components:button"' in contents
     assert cli.main(args + ["--module-path", "modules/demo"]) == 0
     contents = (tree / "infra/terraform/generated_modules.tf").read_text()
     assert 'discord_ephemeral_defer_routes = "Report User,alpha,zebra"' in contents
-    assert 'discord_sync_response_routes = "form"' in contents
+    assert 'discord_sync_response_routes = "commands:form"' in contents
     capsys.readouterr()
     for bad in ('bad"', "bad\\", "bad\n", "${bad}", "%{bad}"):
         first.write_text(json.dumps({"name": "demo", "routes": {"commands": {bad: {"lambda": "worker", "respond": "sync"}}}}))

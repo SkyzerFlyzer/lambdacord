@@ -117,8 +117,8 @@ scripts/build-all-lambdas.sh
 **Build the framework plus selected modules only:**
 ```bash
 scripts/build-all-lambdas.sh \
-  --module-path modules/nitrado-core \
-  --module-path modules/ark-survival-ascended
+  --module-path modules/first-module \
+  --module-path modules/second-module
 ```
 
 Use `--list` to print the selected Lambda paths without Docker.
@@ -172,7 +172,6 @@ the README quickstart. Agent/helper scripts are:
 | `scripts/lib/discord_modules.py` | Shared Python helper for module manifest discovery (including explicit module-path selection), route merging, schema merging, and validation. Import from user-facing scripts instead of duplicating manifest parsing. |
 | `scripts/lib/comment_rules.py` | Checks framework, module, Terraform and Dockerfile comments for sentence and task-history violations. |
 | `scripts/lib/free_tier_checks.py` | Pure checks for AWS free-tier responses and Terraform plan JSON. |
-| `scripts/lib/free_tier_model.py` | Free-tier usage model and scenario table. |
 | `scripts/generate-terraform-modules.py` | Generates root Terraform module calls, pass-through variables, manifest locals, and module output proxies from installed module manifests. Run after adding/removing module Terraform. |
 | `scripts/new-lambda.py` | Scaffolding generator (documented for users in `README.md`). Creates a module command/component/modal/autocomplete `main.cpp` from AGENTS.md-compliant template strings, wires the `module.manifest.json` route (sorted keys), appends a `discord.commands.json` schema stub for command kinds, and refuses if the route exists. Reuses `scripts/lib/discord_modules.py` for manifest parsing (AD-6); templates live inside the script (no template dir). Takes `--modules-root` for tests. |
 | `scripts/ci-local.sh` | Runs the local CI pipeline across the root and installed modules; run it before committing in a module repo. Use `--nightly` for fresh scenario coverage, a Valgrind smoke check and fresh static analysis, `--base all` to select everything, repeated `--module-path <path>` to select installed modules, and `--module-base <module>=<ref>` to select a module from a different base. A lone `--stage build` runs the plan stage first when no plan exists. |
@@ -315,7 +314,8 @@ A `commands` or `components` object route may set `"respond": "sync"` to
 open a form as the initial interaction response. Other route kinds reject it;
 it cannot coexist with `ephemeral_defer`, even when that flag is false.
 Rerun `scripts/generate-terraform-modules.py` after changing the option. The
-merged full command paths and component prefixes become
+merged full command paths and component prefixes, each marked with its kind
+(`commands:form open`, `components:form`), become
 `DISCORD_SYNC_RESPONSE_ROUTES` on ingress (omitted when empty).
 
 Ingress adds `"__lambdacord_sync": true` and invokes the existing router,
@@ -370,7 +370,7 @@ routers reply cleanly:
 | `DISCORD_SKIP_SIGNATURE_VERIFY` | No | Set to `1` to bypass signature verification and the R19 timestamp-freshness check (local testing only) |
 | `DISCORD_EPHEMERAL_DEFER_ROUTES` | No | Generated comma-separated allowlist of command paths whose type-2 deferred ACK is ephemeral (`{"type":5,"data":{"flags":64}}`). Emitted into generated Terraform by `scripts/generate-terraform-modules.py` from manifest `ephemeral_defer` flags — never hand-maintained. Entries are whitespace-trimmed and matched exactly against the full command path (`account` never matches `account link`); context menu commands are matched against the raw command name. Unset or empty ⇒ commands on the default async path defer with the plain `{"type":5}`. |
 | `DISCORD_EPHEMERAL_DEFER_MODALS` | No | Generated comma-separated allowlist of modal `custom_id` prefixes whose type-5 deferred ACK is ephemeral. Prefixes are matched exactly before the first `:`; unset or empty keeps the ACK public. |
-| `DISCORD_SYNC_RESPONSE_ROUTES` | No | Generated comma-separated allowlist from `"respond": "sync"` on `commands` and `components` routes. Matches full slash-command paths or component `custom_id` prefixes exactly after trimming CSV entry whitespace. Unset or empty keeps deferred async routing. Listed routes return an initial response through the router and worker; failure returns an ephemeral Unavailable embed with no async fallback. |
+| `DISCORD_SYNC_RESPONSE_ROUTES` | No | Generated comma-separated allowlist from `"respond": "sync"` on `commands` and `components` routes. Entries are `commands:<full command path>` or `components:<custom_id prefix>`, matched exactly after trimming whitespace, so a command and a component may share a key. Unset or empty keeps deferred async routing. Listed routes return an initial response through the router and worker; failure returns an ephemeral Unavailable embed with no async fallback. |
 
 ### Handler/router Lambdas
 
@@ -448,7 +448,7 @@ followups, and durable completion markers. The runner rebuilds stale fixture
 packages and accepts `--rebuild` to force package builds and `--rerun` to rerun scenarios. Passed scenarios and Lambda packages are cached by their inputs under `packaged-lambdas/`.
 Pass `--coverage` to build or reuse instrumented packages, rerun the selected scenarios,
 and write `packaged-lambdas/coverage/report/zero-hit.md`. Zero-hit exclusions
-and their reasons live in `tests/scenarios/coverage-allowlist.json`.
+and their reasons live in `tests/scenarios/coverage-allowlist.json`, or in the same file of the module they concern.
 The scaffold scenario generates and builds each handler kind in a temporary module and runs it through RIE. Scenario steps can wait on the real clock with `delay_s`.
 
 ### Mock server API

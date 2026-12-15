@@ -1,7 +1,7 @@
 {
   "lambda": "discord-interactions",
   "env": {
-    "DISCORD_SYNC_RESPONSE_ROUTES": " admin group open , form ,,"
+    "DISCORD_SYNC_RESPONSE_ROUTES": " commands:admin group open , components:form ,,"
   },
   "mocks": [
     {
@@ -130,6 +130,17 @@
         "body": "{\"type\":5,\"data\":{\"custom_id\":\"form:123\"}}",
         "isBase64Encoded": false
       }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":2,\"data\":{\"name\":\"form\"}}",
+        "isBase64Encoded": false
+      }
     }
   ],
   "expect": {
@@ -193,6 +204,16 @@
             }
           }
         }
+      },
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 5
+            }
+          }
+        }
       }
     ],
     "requests": [
@@ -212,6 +233,12 @@
         "service": "lambda",
         "headers": {
           "x-amz-invocation-type": "RequestResponse"
+        }
+      },
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "Event"
         }
       },
       {

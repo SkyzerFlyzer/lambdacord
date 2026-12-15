@@ -24,18 +24,6 @@ KNOWN_VIOLATIONS: dict[tuple[str, str], str] = {
 }
 
 
-TERRAFORM_MODULES = (
-    "modules/nitrado-core/terraform",
-    "modules/ark-survival-ascended/terraform",
-    "modules/ark-survival-evolved/terraform",
-)
-MESSAGE_ROOTS = (
-    "src",
-    "modules/nitrado-core/lambdas",
-    "modules/ark-shared/include",
-    "modules/ark-survival-ascended/lambdas",
-    "modules/ark-survival-evolved/lambdas",
-)
 FORBIDDEN_RESOURCE_TYPES = {
     "aws_apigatewayv2_api",
     "aws_api_gateway_rest_api",
@@ -83,13 +71,17 @@ def _blocks(lines: list[str], expression: re.Pattern[str]):
             yield index, end, match
 
 
+def _terraform_roots(root: Path) -> tuple[str, ...]:
+    return ("infra/terraform", *sorted(_relative(path, root) for path in root.glob("modules/*/terraform")))
+
+
+def _message_roots(root: Path) -> tuple[str, ...]:
+    return ("src", *sorted(_relative(path, root) for kind in ("include", "lambdas")
+                           for path in root.glob(f"modules/*/{kind}")))
+
+
 def _tf_files(root: Path) -> list[Path]:
-    paths = list((root / "infra/terraform").glob("*.tf"))
-    for module in TERRAFORM_MODULES:
-        directory = root / module
-        if directory.is_dir():
-            paths.extend(directory.glob("*.tf"))
-    return sorted(paths)
+    return sorted(path for directory in _terraform_roots(root) for path in (root / directory).glob("*.tf"))
 
 
 def scan_terraform(root: Path) -> tuple[list[Violation], set[str]]:
@@ -175,7 +167,7 @@ def scan_terraform(root: Path) -> tuple[list[Violation], set[str]]:
 
 def _message_files(root: Path) -> list[Path]:
     paths: list[Path] = []
-    for directory in MESSAGE_ROOTS:
+    for directory in _message_roots(root):
         base = root / directory
         if base.is_dir():
             paths.extend(base.rglob("*.hpp"))
@@ -229,27 +221,28 @@ def _assert_allowlisted(violations: list[Violation], scanned_files: set[str], sc
 def test_terraform_free_tier():
     root = Path(__file__).resolve().parents[3]
     violations, files = scan_terraform(root)
-    _assert_allowlisted(violations, files, ("infra/terraform", *TERRAFORM_MODULES))
+    _assert_allowlisted(violations, files, _terraform_roots(root))
 
 
 def test_user_messages_are_embeds():
     root = Path(__file__).resolve().parents[3]
     violations, files = scan_user_messages(root)
-    _assert_allowlisted(violations, files, MESSAGE_ROOTS)
+    _assert_allowlisted(violations, files, _message_roots(root))
 
 
-def test_ark_pollers_content_read_does_not_match_payload_rule(tmp_path: Path):
-    source_root = Path(__file__).resolve().parents[3]
-    source = source_root / "modules/ark-shared/include/ark_shared/ark_pollers.hpp"
-    if not source.exists():
-        pytest.skip("ark-shared is not installed")
-    assert 'data.at("content")' in source.read_text()
-    target = tmp_path / "modules/ark-shared/include/ark_shared/ark_pollers.hpp"
-    target.parent.mkdir(parents=True)
-    target.write_bytes(source.read_bytes())
+def test_installed_modules_are_scanned_and_content_reads_are_allowed(tmp_path: Path):
+    for folder in ("include/demo", "lambdas/worker"):
+        target = tmp_path / "modules/demo" / folder / "sample.hpp"
+        target.parent.mkdir(parents=True)
+        target.write_text('const auto text = data.at("content").get<std::string>();\n')
     violations, files = scan_user_messages(tmp_path)
-    assert "modules/ark-shared/include/ark_shared/ark_pollers.hpp" in files
+    assert files == {"modules/demo/include/demo/sample.hpp", "modules/demo/lambdas/worker/sample.hpp"}
     assert not violations
+    target.write_text('payload["content"] = text;\n')
+    (tmp_path / "modules/demo/terraform").mkdir()
+    (tmp_path / "modules/demo/terraform/main.tf").write_text('billing_mode = "PAY_PER_REQUEST"\n')
+    assert [item.path for item in scan_user_messages(tmp_path)[0]] == ["modules/demo/lambdas/worker/sample.hpp"]
+    assert [item.path for item in scan_terraform(tmp_path)[0]] == ["modules/demo/terraform/main.tf"]
 
 
 def test_message_patterns_distinguish_comparison_and_emplace():

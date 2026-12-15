@@ -76,7 +76,7 @@ bug we chose to delete rather than debug.
 ## 8. Modules own their world
 
 The framework knows how to verify, route, respond, retry, and dedup. It does
-not know what a "nitrado" is. Commands, storage models, external APIs, error
+not know what any module is for. Commands, storage models, external APIs, error
 copy, and module Terraform live in `modules/<name>/`, documented in that
 module's own docs, deployed from that module's own repo. The root stays
 generic so modules can stay sovereign.

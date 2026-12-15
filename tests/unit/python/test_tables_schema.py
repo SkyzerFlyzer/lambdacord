@@ -6,12 +6,11 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[3]
-MODULES = ("nitrado-core", "ark-survival-ascended", "ark-survival-evolved")
 CASES = [("root", ROOT / "infra" / "terraform", ROOT / "tests" / "scenarios" / "tables.json")]
-for module in MODULES:
-    directory = ROOT / "modules" / module
-    if (directory / "module.manifest.json").is_file():
-        CASES.append((module, directory / "terraform", directory / "tests" / "scenarios" / "tables.json"))
+for manifest in sorted(ROOT.glob("modules/*/module.manifest.json")):
+    directory = manifest.parent
+    if "dynamodb" in json.loads(manifest.read_text()):
+        CASES.append((directory.name, directory / "terraform", directory / "tests" / "scenarios" / "tables.json"))
 
 
 def assignment(block, key):

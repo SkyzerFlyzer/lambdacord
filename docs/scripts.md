@@ -31,7 +31,6 @@ Lower-level scripts used by the build system, tests, hooks, or agents:
 | `scripts/lib/discord_modules.py` | Shared Python helper for module manifest discovery, route merging, schema merging, and validation. Import from user-facing scripts instead of duplicating manifest parsing. |
 | `scripts/lib/comment_rules.py` | Checks framework, module, Terraform and Dockerfile comments for sentence and task-history violations. |
 | `scripts/lib/free_tier_checks.py` | Pure checks for AWS free-tier responses and Terraform plan JSON. |
-| `scripts/lib/free_tier_model.py` | Free-tier usage model and scenario table. |
 | `scripts/ci-local.sh` | Run local CI across installed modules; add `--nightly` for fresh scenario coverage, a Valgrind smoke check and fresh static analysis, `--base all` to select everything, repeat `--module-path <path>` to select installed modules, or use `--module-base <module>=<ref>` to choose a module base. A lone `--stage build` runs the plan stage first when no plan exists. |
 | `scripts/ci-remote.sh` | Run local CI inside a container on the Docker host named by `LAMBDACORD_CI_DOCKER_HOST` with the same arguments as `scripts/ci-local.sh`; it refuses to start while a `lambdacord-ci` container exists that has not exited, renames its own container once finished so a later run cannot remove it while reports are copied, and removes leftover scenario containers from the remote daemon before running. |
 | `scripts/lib/job_count.py` | Size scenario, build and analysis workers from Docker CPU and memory. |

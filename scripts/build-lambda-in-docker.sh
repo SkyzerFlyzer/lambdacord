@@ -64,10 +64,6 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LAMBDA_NAME="$(basename "${SRC_DIR}")"
 LAMBDA_PACKAGE_NAME="${LAMBDA_PACKAGE_NAME:-${LAMBDA_NAME}}"
-if [[ "${SRC_DIR}" == /workspace/modules/nitrado-core/lambdas/oauth-* ||
-      "${SRC_DIR}" == /workspace/modules/nitrado-core/lambdas/token-refresher ]]; then
-  LAMBDA_PACKAGE_NAME="nitrado-${LAMBDA_NAME}"
-fi
 BUILD_ROOT="${SRC_DIR}/.lambda-build"
 DIST_DIR="${SRC_DIR}/dist"
 if [[ "${MODE}" == "coverage" ]]; then

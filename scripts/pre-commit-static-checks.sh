@@ -89,15 +89,6 @@ esac
 
 SELECTED_TARGETS=()
 SCENARIO_CHANGES=0
-package_name_for_target() {
-  local target="$1"
-  local package_name
-  package_name="$(basename "${target}")"
-  case "${target#${REPO_ROOT}/}" in
-    modules/nitrado-core/lambdas/oauth-*|modules/nitrado-core/lambdas/token-refresher) package_name="nitrado-${package_name}" ;;
-  esac
-  printf '%s\n' "${package_name}"
-}
 if [[ $# -gt 0 ]]; then
   for target in "$@"; do
     if [[ ! -d "${target}" ]]; then
@@ -198,7 +189,7 @@ analysis_failed=0
 analyze_target() {
   local target="$1" rel_target package_name build_key check_key key_path
   rel_target="${target#${REPO_ROOT}/}"
-  package_name="$(package_name_for_target "${target}")"
+  package_name="$(basename "${target}")"
   docker run --rm --platform "${DOCKER_PLATFORM}" \
     -e LAMBDA_PACKAGE_NAME="${package_name}" \
     -e PACKAGED_LAMBDAS_DIR=/workspace/packaged-lambdas \
@@ -214,6 +205,7 @@ root = Path(sys.argv[1])
 digest = hashlib.sha256(sys.argv[2].encode())
 paths = [root / '.clang-tidy', root / 'scripts/pre-commit-static-checks.sh', root / 'scripts/affected.py']
 paths += [p for p in (root / 'scripts/static').rglob('*') if p.is_file() and '__pycache__' not in p.parts]
+paths += (root / 'modules').glob('*/static-baseline.json')
 for path in sorted(paths):
     digest.update(str(path.relative_to(root)).encode() + b'\0')
     digest.update(hashlib.sha256(path.read_bytes()).digest())
@@ -229,7 +221,7 @@ PYCODE
   if docker run --rm \
     --platform "${DOCKER_PLATFORM}" \
     -e LAMBDA_ARCH="${LAMBDA_ARCH}" \
-    -e LAMBDA_PACKAGE_NAME="$(package_name_for_target "${target}")" \
+    -e LAMBDA_PACKAGE_NAME="${package_name}" \
     -v "${REPO_ROOT}:/workspace" \
     -v "${REPO_ROOT}/scripts/build-lambda-in-docker.sh:/opt/lambda-builder/build-lambda-in-docker.sh:ro" \
     "${LAMBDA_BUILDER_IMAGE}" \

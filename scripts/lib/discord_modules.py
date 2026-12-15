@@ -178,9 +178,9 @@ SYNC_RESPONSE_KINDS = ("commands", "components")
 
 
 def sync_response_routes(manifests):
-    """Sorted unique command paths and component prefixes opting into sync."""
+    """Sorted unique sync routes, prefixed by kind because a command and a component may share a key."""
     return sorted({
-        route
+        f"{kind}:{route}"
         for manifest in manifests
         for kind in SYNC_RESPONSE_KINDS
         for route, value in manifest.get("routes", {}).get(kind, {}).items()

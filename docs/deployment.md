@@ -76,8 +76,8 @@ To generate wiring for only a selected module set, repeat `--module-path`:
 
 ```bash
 python3 scripts/generate-terraform-modules.py \
-  --module-path modules/nitrado-core \
-  --module-path modules/ark-survival-ascended
+  --module-path modules/first-module \
+  --module-path modules/second-module
 ```
 
 **Never edit `infra/terraform/generated_*.tf` by hand** — update module
@@ -120,11 +120,11 @@ the wrapper; it forwards them to both Terraform generation and the build:
 
 ```bash
 scripts/terraform-deploy.sh plan \
-  --module-path modules/nitrado-core \
-  --module-path modules/ark-survival-ascended
+  --module-path modules/first-module \
+  --module-path modules/second-module
 scripts/terraform-deploy.sh apply \
-  --module-path modules/nitrado-core \
-  --module-path modules/ark-survival-ascended
+  --module-path modules/first-module \
+  --module-path modules/second-module
 ```
 
 The selected paths are the complete desired module set for that Terraform run,

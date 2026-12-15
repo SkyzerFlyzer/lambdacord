@@ -11,6 +11,25 @@ STATIC = ROOT / 'scripts/static'
 DIAGNOSTIC = re.compile(r'^(/workspace/[^:]+):(\d+):(\d+): (?:error|warning|style|performance|portability|information): .* \[([^\]]+)\]', re.MULTILINE)
 
 
+def baseline_files():
+    """Return the root baseline and one for each installed module, with the path prefix of their entries."""
+    return [(STATIC / 'baseline.json', '')] + [
+        (path / 'static-baseline.json', f'modules/{path.name}/') for path in sorted((ROOT / 'modules').glob('*')) if path.is_dir()]
+
+
+def read_baseline():
+    return [entry | {'file': prefix + entry['file']} for path, prefix in baseline_files() if path.exists()
+            for entry in json.loads(path.read_text())]
+
+
+def write_baseline(entries):
+    for path, prefix in reversed(baseline_files()):
+        own = [entry | {'file': entry['file'][len(prefix):]} for entry in entries if entry['file'].startswith(prefix)]
+        entries = [entry for entry in entries if not entry['file'].startswith(prefix)]
+        if own or path.exists():
+            path.write_text(json.dumps(own, indent=2) + '\n')
+
+
 def run(command):
     print('Running ' + command[0], flush=True)
     result = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -29,9 +48,9 @@ def main():
         entries = [{'file': path, 'check': check, 'count': count}
                    for (path, check), count in sorted(counts.items())]
         if sys.argv[1] == '--write-baseline':
-            (STATIC / 'baseline.json').write_text(json.dumps(entries, indent=2) + '\n')
+            write_baseline(entries)
             return 0
-        baseline = json.loads((STATIC / 'baseline.json').read_text())
+        baseline = read_baseline()
         if '--root-only' in sys.argv[1:] or '--partial' in sys.argv[1:]:
             print('Skipping baseline tightening: not all installed modules were analysed.')
             return 0
@@ -75,9 +94,7 @@ def main():
     report = ROOT / 'packaged-lambdas/analysis' / f'{package}.json'
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps(sorted(findings), indent=2) + '\n')
-    baseline_file = STATIC / 'baseline.json'
-    baseline = json.loads(baseline_file.read_text()) if baseline_file.exists() else []
-    allowed = {(entry['file'], entry['check']): entry['count'] for entry in baseline}
+    allowed = {(entry['file'], entry['check']): entry['count'] for entry in read_baseline()}
     counts = collections.Counter((path, check) for path, check, _, _ in findings)
     for (path, check), count in sorted(counts.items()):
         if count > allowed.get((path, check), 0):

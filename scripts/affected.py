@@ -79,9 +79,9 @@ def main():
             add('scenarios', scenario.name, 'no base commit available')
     for path in sorted(changed):
         builder = path.startswith(('docker/lambda-builder/', 'scripts/build-lambda', 'scripts/build-all-lambdas.sh', 'scripts/lib/build-key.py', 'scripts/lib/write-lambda-deps.py'))
-        analysis_config = path == '.clang-tidy' or path.startswith(('scripts/static/', 'scripts/pre-commit-static-checks.sh'))
+        analysis_config = path == '.clang-tidy' or path.startswith(('scripts/static/', 'scripts/pre-commit-static-checks.sh')) or path.endswith('/static-baseline.json')
         harness = path.startswith(('tests/scenarios/lib/', 'tests/scenarios/run.py', 'tests/scenarios/harness_test.py', 'scripts/lib/discord_modules.py'))
-        scenario_config = Path(path).name in ('env.json', 'tables.json', 'game.json', 'families.json') and '/tests/scenarios/' in '/' + path
+        scenario_config = Path(path).name in ('env.json', 'tables.json', 'game.json', 'families.json', 'mocks.json') and '/tests/scenarios/' in '/' + path
         config = Path(path).name in ('module.manifest.json', 'discord.commands.json', 'errors.json')
         terraform = path.endswith('.tf') or '/terraform/' in '/' + path
         if terraform or config or builder:

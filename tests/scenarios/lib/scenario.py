@@ -9,10 +9,11 @@ from pathlib import Path
 
 from discord_modules import discover_modules, read_json
 
+from .mock_server import SERVICES
 from .runtime import FIXTURES_DIR, REPO_ROOT, TestFailure, sign_message
 
 
-RESERVED = {"env.json", "tables.json", "game.json", "families.json", "coverage-allowlist.json"}
+RESERVED = {"env.json", "tables.json", "game.json", "families.json", "coverage-allowlist.json", "mocks.json"}
 KEYS = {"lambda", "env", "env_by_game", "timeout_s", "lambda_timeout_s", "seed", "mocks", "steps", "expect", "scaffold"}
 TEMPLATE = re.compile(r"{{([^{}]+)}}")
 RELATIVE_TIME = re.compile(r"now(?:[+-][0-9]+)?")
@@ -125,13 +126,6 @@ class Templates:
         return expand(value, self.lookup)
 
 
-def module_lambda_name(path):
-    if path.parent == REPO_ROOT / "modules" / "nitrado-core" / "lambdas" and (
-            path.name.startswith("oauth-") or path.name == "token-refresher"):
-        return f"nitrado-{path.name}"
-    return path.name
-
-
 class Catalog:
     def __init__(self, module_paths=None, root_only=False):
         self.root = REPO_ROOT / "tests" / "scenarios"
@@ -143,13 +137,15 @@ class Catalog:
         required = {name: self.root for name in root_lambdas}
         self.env = {}
         self.tables = {}
+        self.services = set(SERVICES)
+        self.mock_env = {}
         self.load_data(self.root, root_lambdas)
 
         module_roots = {}
         for module in ([] if root_only else discover_modules(REPO_ROOT, module_paths)):
             base = module["dir"] / "tests" / "scenarios"
             paths = (module["dir"] / path for path in module["manifest"].get("lambdas", []))
-            lambdas = {module_lambda_name(path): path for path in paths}
+            lambdas = {path.name: path for path in paths}
             overlap = self.lambdas.keys() & lambdas.keys()
             if overlap:
                 raise TestFailure(f"duplicate Lambda names: {', '.join(sorted(overlap))}")
@@ -164,14 +160,16 @@ class Catalog:
         for module in discover_modules(REPO_ROOT):
             if module["manifest"]["name"] not in module_roots:
                 self.load_data(module["dir"] / "tests" / "scenarios", {})
+            self.load_mocks(module["dir"] / "tests" / "scenarios" / "mocks.json")
 
         self.scenarios = []
         self.add_scenarios(self.root, "root")
         for name, base in module_roots.items():
             self.add_scenarios(base, name)
             if (base / "game.json").is_file():
-                self.add_scenarios(REPO_ROOT / "modules" / "ark-shared" / "tests" / "scenarios",
-                                   f"ark-shared/{name}", read_json(base / "game.json"))
+                game = read_json(base / "game.json")
+                for shared in game.pop("shared_scenarios", []):
+                    self.add_scenarios(REPO_ROOT / "modules" / shared / "tests" / "scenarios", f"{shared}/{name}", game)
 
         covered = {self.function(name, scenario) for scenario in self.scenarios
                    for name in [scenario.data["lambda"],
@@ -194,6 +192,18 @@ class Catalog:
                 if name in self.tables and self.tables[name] != schema:
                     raise TestFailure(f"conflicting table definitions for {name}")
                 self.tables[name] = schema
+
+    def load_mocks(self, path):
+        """Add the mock services and endpoint variables a module declares."""
+        if not path.is_file():
+            return
+        mocks = read_json(path)
+        if not isinstance(mocks, dict) or mocks.keys() - {"services", "env"}:
+            raise TestFailure(f"{path}: mocks may only contain services and env")
+        self.services.update(mocks.get("services", []))
+        for name, value in mocks.get("env", {}).items():
+            if self.mock_env.setdefault(name, value) != value:
+                raise TestFailure(f"conflicting mock endpoints for {name}")
 
     def family_covered(self, name, base, covered):
         path = base / "families.json"

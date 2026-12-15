@@ -26,7 +26,7 @@ def key(catalog, scenario):
     add(module_helper.relative_to(REPO_ROOT), module_helper.read_bytes())
     config_paths = list(REPO_ROOT.glob('modules/*/tests/scenarios/*.json')) + list((REPO_ROOT / 'tests/scenarios').glob('*.json'))
     for path in sorted(config_paths):
-        if path.name in ('env.json', 'tables.json', 'game.json'):
+        if path.name in ('env.json', 'tables.json', 'game.json', 'mocks.json'):
             add(path.relative_to(REPO_ROOT), path.read_bytes())
     text = scenario.path.read_text()
     for match in re.findall(r'\{\{fixture:([^{}]+)\}\}', text):

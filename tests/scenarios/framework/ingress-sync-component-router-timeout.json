@@ -1,7 +1,7 @@
 {
   "lambda": "discord-interactions",
   "env": {
-    "DISCORD_SYNC_RESPONSE_ROUTES": "test-form,form open",
+    "DISCORD_SYNC_RESPONSE_ROUTES": "components:test-form,commands:form open",
     "DISCORD_COMMAND_ROUTES": "{\"form open\": \"discord-component-test-form\"}"
   },
   "mocks": [

@@ -13,13 +13,12 @@ from .discord import DiscordWrites, decode_body
 from .runtime import TestFailure, run
 
 
-SERVICES = {"discord", "nitrado", "nitrado_oauth", "steam", "curseforge",
-            "ssm", "scheduler", "lambda", "dynamodb", "rcon"}
+SERVICES = frozenset({"discord", "ssm", "scheduler", "lambda", "dynamodb", "rcon"})
 INVOKE_PATH = re.compile(r"/2015-03-31/functions/([^/]+)/invocations$")
 AWS_TARGETS = {"DynamoDB_20120810": "dynamodb", "AmazonSSM": "ssm"}
 
 
-def route(path, headers):
+def route(path, headers, services=SERVICES):
     if not path.startswith("/"):
         return "unknown", path
     target = headers.get("x-amz-target", "")
@@ -31,15 +30,15 @@ def route(path, headers):
     if path.startswith("/schedules/"):
         return "scheduler", path
     prefix, _, rest = path[1:].partition("/")
-    if prefix in SERVICES:
+    if prefix in services:
         return prefix, "/" + rest
     return "unknown", path
 
 
 class Rule:
-    def __init__(self, spec):
+    def __init__(self, spec, services=SERVICES):
         self.service = spec["service"]
-        if self.service not in SERVICES:
+        if self.service not in services:
             raise TestFailure(f"unknown mock service {self.service!r}")
         self.method = spec["method"].upper()
         self.path = re.compile(spec["path"])
@@ -75,8 +74,8 @@ class Rule:
 
 class MockState:
     def __init__(self, rules, *, secrets=(), discord_v2=(), ssm=None, proxy=None, forward=None,
-                 oauth_client_secrets=()):
-        self.rules = [Rule(rule) for rule in rules]
+                 oauth_client_secrets=(), services=SERVICES):
+        self.rules = [Rule(rule, services) for rule in rules]
         self.requests = []
         self.errors = []
         self.lock = threading.Condition()
@@ -197,7 +196,7 @@ class HttpHandler(BaseHTTPRequestHandler):
         headers = {key.lower(): value for key, value in self.headers.items()}
         self.connection.settimeout(10)
         raw = self.rfile.read(int(headers.get("content-length", 0)))
-        service, path = route(self.path, headers)
+        service, path = route(self.path, headers, self.server.owner.services)
         try:
             body = decode_body(raw, headers.get("content-type", ""))
         except (ValueError, KeyError, TypeError):
@@ -367,10 +366,11 @@ class TlsHandler(StreamRequestHandler):
 
 
 class MockServer(ExitStack):
-    def __init__(self, tempdir, host="host.docker.internal"):
+    def __init__(self, tempdir, host="host.docker.internal", services=SERVICES):
         super().__init__()
         self.tempdir = tempdir
         self.host = host
+        self.services = services
         self.state = None
         self.tls_context = None
         self.tls_ports = {}
@@ -399,7 +399,7 @@ class MockServer(ExitStack):
             raise
 
     def tls_url(self, service, redirected=False):
-        if service not in SERVICES:
+        if service not in self.services:
             raise TestFailure(f"unknown TLS mock service {service!r}")
         key = service, redirected
         with self.tls_lock:

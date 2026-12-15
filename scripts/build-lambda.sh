@@ -59,13 +59,6 @@ fi
 LAMBDA_DIR_RELATIVE="${LAMBDA_DIR#${REPO_ROOT}/}"
 LAMBDA_PACKAGE_NAME="$(basename "${LAMBDA_DIR}")"
 
-case "${LAMBDA_DIR_RELATIVE}" in
-  # TODO: Avoid hard-coded module paths in framework build scripts.
-  modules/nitrado-core/lambdas/oauth-*|modules/nitrado-core/lambdas/token-refresher)
-    LAMBDA_PACKAGE_NAME="nitrado-${LAMBDA_PACKAGE_NAME}"
-    ;;
-esac
-
 case "${LAMBDA_ARCH}" in
   arm64)
     DOCKER_PLATFORM="linux/arm64"

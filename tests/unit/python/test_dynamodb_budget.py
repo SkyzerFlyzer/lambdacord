@@ -7,12 +7,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 
 
-@pytest.mark.parametrize("name", ["nitrado-core", "ark-survival-ascended", "ark-survival-evolved"])
-def test_installed_module_defaults_match_manifest(name):
-    directory = ROOT / "modules" / name
-    if not directory.exists():
-        pytest.skip("module not installed")
+@pytest.mark.parametrize("directory", [path.parent for path in sorted(ROOT.glob("modules/*/module.manifest.json"))],
+                         ids=lambda path: path.name)
+def test_installed_module_defaults_match_manifest(directory):
     manifest = json.loads((directory / "module.manifest.json").read_text())
+    if "dynamodb" not in manifest:
+        pytest.skip("module declares no DynamoDB capacity")
     variables = (directory / "terraform" / "variables.tf").read_text()
     main = (directory / "terraform" / "main.tf").read_text()
     check_defaults(manifest, variables, main)

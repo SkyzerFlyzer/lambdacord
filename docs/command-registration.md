@@ -11,8 +11,8 @@ repeat `--module-path` with the same paths:
 
 ```bash
 python3 scripts/register-discord-commands.py \
-  --module-path modules/nitrado-core \
-  --module-path modules/ark-survival-evolved
+  --module-path modules/first-module \
+  --module-path modules/second-module
 ```
 
 This is a Discord bulk overwrite containing only the selected modules' command
