@@ -185,6 +185,9 @@ docker run --rm --platform "${DOCKER_PLATFORM}" \
   -v "${REPO_ROOT}:/workspace" "${LAMBDA_BUILDER_IMAGE}" \
   python3 /workspace/scripts/static/project-checks.py --fixtures
 
+# Created here because the container would create it as root and leave it unwritable for this script.
+mkdir -p "${REPO_ROOT}/packaged-lambdas/analysis"
+
 analysis_failed=0
 analyze_target() {
   local target="$1" rel_target package_name build_key check_key key_path
@@ -226,7 +229,6 @@ PYCODE
     -v "${REPO_ROOT}/scripts/build-lambda-in-docker.sh:/opt/lambda-builder/build-lambda-in-docker.sh:ro" \
     "${LAMBDA_BUILDER_IMAGE}" \
     /opt/lambda-builder/build-lambda-in-docker.sh --mode checks "/workspace/${rel_target}"; then
-    mkdir -p "$(dirname "${key_path}")"
     printf '%s\n' "${check_key}" > "${key_path}"
   else
     rm -f "${key_path}"
