@@ -181,12 +181,12 @@ needs_discord_local_tests() {
   return 1
 }
 
+# Created here because the container would create it as root and leave it unwritable for this script.
+mkdir -p "${REPO_ROOT}/packaged-lambdas/analysis"
+
 docker run --rm --platform "${DOCKER_PLATFORM}" \
   -v "${REPO_ROOT}:/workspace" "${LAMBDA_BUILDER_IMAGE}" \
   python3 /workspace/scripts/static/project-checks.py --fixtures
-
-# Created here because the container would create it as root and leave it unwritable for this script.
-mkdir -p "${REPO_ROOT}/packaged-lambdas/analysis"
 
 analysis_failed=0
 analyze_target() {
