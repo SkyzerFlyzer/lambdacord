@@ -1,0 +1,66 @@
+{
+  "lambda": "discord-cmd-test-dedup",
+  "env": {
+    "DISCORD_IDEMPOTENCY_TABLE": "scenario-discord-idempotency"
+  },
+  "mocks": [
+    {
+      "service": "dynamodb",
+      "method": "POST",
+      "path": "^/(GetItem|PutItem)$",
+      "proxy": true
+    },
+    {
+      "service": "discord",
+      "method": "PATCH",
+      "path": "^/api/v10/webhooks/test-app/test-token/messages/@original$",
+      "status": 200,
+      "body": {}
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "id": "crash",
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "dedup"
+            }
+          ]
+        },
+        "test_fail_before_patch": true
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "errorMessage": {
+            "$contains": "simulated crash"
+          }
+        }
+      }
+    ],
+    "requests": {
+      "matching": [
+        {
+          "match": {
+            "service": "discord"
+          },
+          "count": 0
+        }
+      ]
+    },
+    "dynamodb": {
+      "scenario-discord-idempotency": []
+    }
+  }
+}

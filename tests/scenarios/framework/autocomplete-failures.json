@@ -1,0 +1,183 @@
+{
+  "lambda": "discord-autocomplete-handler",
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-autocomplete-admin-ban-user/invocations$",
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "type": 8,
+            "data": {
+              "choices": [
+                {
+                  "name": "user-42",
+                  "value": "42"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "status": 200,
+          "headers": {
+            "X-Amz-Function-Error": "Unhandled"
+          },
+          "body": {
+            "errorMessage": "failure"
+          }
+        },
+        {
+          "status": 404,
+          "headers": {
+            "x-amzn-ErrorType": "ResourceNotFoundException"
+          },
+          "body": {
+            "__type": "ResourceNotFoundException",
+            "message": "Function not found"
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 4,
+        "data": {
+          "name": "admin",
+          "options": [
+            {
+              "type": 1,
+              "name": "ban",
+              "options": [
+                {
+                  "type": 3,
+                  "name": "user",
+                  "focused": true,
+                  "value": "u"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 4,
+        "data": {
+          "name": "admin"
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 4,
+        "data": {
+          "name": "admin",
+          "options": [
+            {
+              "type": 1,
+              "name": "ban",
+              "options": [
+                {
+                  "type": 3,
+                  "name": "user",
+                  "focused": true,
+                  "value": "u"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 4,
+        "data": {
+          "name": "admin",
+          "options": [
+            {
+              "type": 1,
+              "name": "ban",
+              "options": [
+                {
+                  "type": 3,
+                  "name": "user",
+                  "focused": true,
+                  "value": "u"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "type": 8,
+          "data": {
+            "choices": [
+              {
+                "name": "user-42",
+                "value": "42"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "type": 8,
+          "data": {
+            "choices": []
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "type": 8,
+          "data": {
+            "choices": []
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "type": 8,
+          "data": {
+            "choices": []
+          }
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-autocomplete-admin-ban-user/invocations"
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-autocomplete-admin-ban-user/invocations"
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-autocomplete-admin-ban-user/invocations"
+      }
+    ]
+  }
+}

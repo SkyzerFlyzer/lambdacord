@@ -1,0 +1,41 @@
+{
+  "lambda": "discord-modal-handler",
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-modal-scenario-smoke/invocations$",
+      "status": 202
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "data": {
+          "custom_id": "scenario-smoke:details"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "path": "/2015-03-31/functions/discord-modal-scenario-smoke/invocations",
+        "body": {
+          "data": {
+            "custom_id": "scenario-smoke:details"
+          }
+        }
+      }
+    ]
+  }
+}

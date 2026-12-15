@@ -1,0 +1,191 @@
+{
+  "lambda": "discord-interactions",
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-autocomplete-handler/invocations$",
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "type": 8,
+            "data": {
+              "choices": [
+                {
+                  "name": "alpha",
+                  "value": "alpha"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "status": 200,
+          "headers": {
+            "X-Amz-Function-Error": "Unhandled"
+          },
+          "body": {
+            "errorMessage": "failure"
+          }
+        }
+      ]
+    },
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-message-component-handler/invocations$",
+      "status": 202
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":4,\"data\":{\"name\":\"admin\",\"options\":[{\"type\":3,\"name\":\"query\",\"focused\":true}]}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":4,\"data\":{\"name\":\"admin\",\"options\":[{\"type\":3,\"name\":\"query\",\"focused\":true}]}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":3,\"__lambdacord_sync\":true,\"data\":{\"custom_id\":\"other:x\"}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{text:now-600}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":1}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "body": "{\"type\":1}",
+        "isBase64Encoded": false
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 8,
+              "data": {
+                "choices": [
+                  {
+                    "name": "alpha",
+                    "value": "alpha"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 8,
+              "data": {
+                "choices": []
+              }
+            }
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "$exact": {
+                "type": 6
+              }
+            }
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 401
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 401
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "path": "/2015-03-31/functions/discord-autocomplete-handler/invocations",
+        "headers": {
+          "x-amz-invocation-type": "RequestResponse"
+        }
+      },
+      {
+        "service": "lambda",
+        "path": "/2015-03-31/functions/discord-autocomplete-handler/invocations",
+        "headers": {
+          "x-amz-invocation-type": "RequestResponse"
+        }
+      },
+      {
+        "service": "lambda",
+        "path": "/2015-03-31/functions/discord-message-component-handler/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "$exact": {
+            "type": 3,
+            "data": {
+              "custom_id": "other:x"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

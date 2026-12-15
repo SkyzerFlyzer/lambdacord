@@ -1,0 +1,232 @@
+{
+  "lambda": "discord-interactions",
+  "env": {
+    "DISCORD_SYNC_RESPONSE_ROUTES": "open"
+  },
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-application-command-handler/invocations$",
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "type": 9
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "type": 9,
+            "data": null
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "type": "9",
+            "data": {}
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "type": 9.0,
+            "data": {}
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "type": 18446744073709551615,
+            "data": {}
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":2,\"data\":{\"name\":\"open\"}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":2,\"data\":{\"name\":\"open\"}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":2,\"data\":{\"name\":\"open\"}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":2,\"data\":{\"name\":\"open\"}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":2,\"data\":{\"name\":\"open\"}}",
+        "isBase64Encoded": false
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 4,
+              "data": {
+                "flags": 64,
+                "embeds": [
+                  {
+                    "title": "Unavailable"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 4,
+              "data": {
+                "flags": 64,
+                "embeds": [
+                  {
+                    "title": "Unavailable"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 4,
+              "data": {
+                "flags": 64,
+                "embeds": [
+                  {
+                    "title": "Unavailable"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 4,
+              "data": {
+                "flags": 64,
+                "embeds": [
+                  {
+                    "title": "Unavailable"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 4,
+              "data": {
+                "flags": 64,
+                "embeds": [
+                  {
+                    "title": "Unavailable"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "RequestResponse"
+        }
+      },
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "RequestResponse"
+        }
+      },
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "RequestResponse"
+        }
+      },
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "RequestResponse"
+        }
+      },
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "RequestResponse"
+        }
+      }
+    ]
+  }
+}

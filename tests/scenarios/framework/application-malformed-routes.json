@@ -1,0 +1,46 @@
+{
+  "lambda": "discord-application-command-handler",
+  "env": {
+    "DISCORD_COMMAND_ROUTES": "not json"
+  },
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-cmd-ping/invocations$",
+      "status": 202
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "ping"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "path": "/2015-03-31/functions/discord-cmd-ping/invocations",
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "ping"
+          }
+        }
+      }
+    ]
+  }
+}

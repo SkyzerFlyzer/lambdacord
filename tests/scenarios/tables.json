@@ -1,0 +1,22 @@
+{
+  "discord_idempotency": {
+    "TableName": "scenario-discord-idempotency",
+    "KeySchema": [
+      {
+        "AttributeName": "interaction_id",
+        "KeyType": "HASH"
+      }
+    ],
+    "BillingMode": "PROVISIONED",
+    "ProvisionedThroughput": {
+      "ReadCapacityUnits": 1,
+      "WriteCapacityUnits": 1
+    },
+    "AttributeDefinitions": [
+      {
+        "AttributeName": "interaction_id",
+        "AttributeType": "S"
+      }
+    ]
+  }
+}

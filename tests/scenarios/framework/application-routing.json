@@ -1,0 +1,515 @@
+{
+  "lambda": "discord-application-command-handler",
+  "env": {
+    "DISCORD_COMMAND_ROUTES": "{\"ping\": \"discord-cmd-example-ping\"}",
+    "DISCORD_USER_COMMAND_ROUTES": "{\"Block User\": \"discord-usercmd-example-block\"}"
+  },
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/[^/]+/invocations$",
+      "status": 202
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "admin",
+          "options": [
+            {
+              "type": 1,
+              "name": "ban",
+              "options": [
+                {
+                  "type": 3,
+                  "name": "user",
+                  "value": "42"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "nitrado",
+          "options": [
+            {
+              "type": 1,
+              "name": "ping"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "nitrado",
+          "options": [
+            {
+              "type": 1,
+              "name": "maintenance"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "nitrado",
+          "options": [
+            {
+              "type": 1,
+              "name": "version"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "nitrado",
+          "options": [
+            {
+              "type": 1,
+              "name": "server-list"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "nitrado",
+          "options": [
+            {
+              "type": 1,
+              "name": "server-info"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "nitrado",
+          "options": [
+            {
+              "type": 1,
+              "name": "server-start"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "nitrado",
+          "options": [
+            {
+              "type": 1,
+              "name": "server-stop"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "nitrado",
+          "options": [
+            {
+              "type": 1,
+              "name": "server-restart"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "ping"
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "type": 2,
+          "name": "Report User"
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "type": 3,
+          "name": "Pin Message"
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "type": 2,
+          "name": "Block User"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-cmd-admin-ban/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "admin",
+            "options": [
+              {
+                "type": 1,
+                "name": "ban",
+                "options": [
+                  {
+                    "type": 3,
+                    "name": "user",
+                    "value": "42"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-cmd-nitrado-ping/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "nitrado",
+            "options": [
+              {
+                "type": 1,
+                "name": "ping"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-cmd-nitrado-maintenance/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "nitrado",
+            "options": [
+              {
+                "type": 1,
+                "name": "maintenance"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-cmd-nitrado-version/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "nitrado",
+            "options": [
+              {
+                "type": 1,
+                "name": "version"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-cmd-nitrado-server-list/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "nitrado",
+            "options": [
+              {
+                "type": 1,
+                "name": "server-list"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-cmd-nitrado-server-info/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "nitrado",
+            "options": [
+              {
+                "type": 1,
+                "name": "server-info"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-cmd-nitrado-server-start/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "nitrado",
+            "options": [
+              {
+                "type": 1,
+                "name": "server-start"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-cmd-nitrado-server-stop/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "nitrado",
+            "options": [
+              {
+                "type": 1,
+                "name": "server-stop"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-cmd-nitrado-server-restart/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "nitrado",
+            "options": [
+              {
+                "type": 1,
+                "name": "server-restart"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-cmd-example-ping/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "ping"
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-usercmd-report-user/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "type": 2,
+            "name": "Report User"
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-msgcmd-pin-message/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "type": 3,
+            "name": "Pin Message"
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-usercmd-example-block/invocations",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        },
+        "body": {
+          "type": 2,
+          "data": {
+            "type": 2,
+            "name": "Block User"
+          }
+        }
+      }
+    ]
+  }
+}

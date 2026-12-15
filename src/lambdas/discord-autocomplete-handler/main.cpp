@@ -1,11 +1,14 @@
 #include <aws/core/Aws.h>
 #include <aws/core/client/ClientConfiguration.h>
+#include <aws/core/client/DefaultRetryStrategy.h>
 #include <aws/lambda/LambdaClient.h>
 #include <aws/lambda/model/InvocationType.h>
 #include <aws/lambda/model/InvokeRequest.h>
 #include <aws/lambda-runtime/runtime.h>
+#include <discord_interactions/autocomplete.hpp>
 #include <discord_interactions/json_access.hpp>
 #include <discord_interactions/lambda_client.hpp>
+#include <discord_interactions/router_outcome.hpp>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -30,10 +33,7 @@ public:
     using std::runtime_error::runtime_error;
 };
 
-// Thrown when the derived autocomplete worker Lambda does not exist
-// (ResourceNotFoundException). On the sync autocomplete path this is not an
-// error to surface: the handler answers with an empty choices result so Discord
-// simply shows no suggestions (no PATCH — autocomplete is on the 3s budget).
+// Return empty choices because autocomplete has no deferred response.
 class unknown_route_error : public std::runtime_error {
 public:
     using std::runtime_error::runtime_error;
@@ -44,6 +44,9 @@ void configure_lambda_client(Aws::Client::ClientConfiguration& config) {
     config.region = region == nullptr ? "us-east-1" : region;
     config.caFile = "/etc/pki/tls/certs/ca-bundle.crt";
     config.enableTcpKeepAlive = true;
+    config.connectTimeoutMs = 500;
+    config.requestTimeoutMs = 2200;
+    config.retryStrategy = std::make_shared<Aws::Client::DefaultRetryStrategy>(0);
 
     const char* endpoint = std::getenv("AWS_LAMBDA_ENDPOINT");
     if (endpoint != nullptr && *endpoint != '\0') {
@@ -139,6 +142,7 @@ std::string autocomplete_function_name(const json& interaction) {
     return key;
 }
 
+
 json invoke_sync(const std::string& function_name, const json& payload) {
     Aws::Lambda::Model::InvokeRequest request{};
     request.SetFunctionName(function_name);
@@ -162,12 +166,17 @@ json invoke_sync(const std::string& function_name, const json& payload) {
 
     std::ostringstream response_payload{};
     response_payload << outcome.GetResult().GetPayload().rdbuf();
-    return json::parse(response_payload.str());
-}
-
-// {type:8, data:{choices:[]}} — an autocomplete result with no suggestions.
-json empty_autocomplete_response() {
-    return json{{"type", 8}, {"data", {{"choices", json::array()}}}};
+    const std::string function_error = outcome.GetResult().GetFunctionError();
+    if (!function_error.empty()) {
+        std::cerr << "autocomplete worker failed: " << function_error << "\n";
+        return discord_interactions::empty_autocomplete_response();
+    }
+    const json response = json::parse(response_payload.str(), nullptr, false);
+    if (!discord_interactions::valid_autocomplete_worker_response(function_error, response)) {
+        std::cerr << "autocomplete worker returned an invalid response\n";
+        return discord_interactions::empty_autocomplete_response();
+    }
+    return discord_interactions::sanitize_autocomplete_response(response);
 }
 
 invocation_response handler(const invocation_request& request) {
@@ -178,14 +187,14 @@ invocation_response handler(const invocation_request& request) {
         return invocation_response::success(response.dump(), "application/json");
     } catch (const unknown_route_error& ex) {
         std::cerr << "autocomplete handler unknown route: " << ex.what() << "\n";
-        return invocation_response::success(empty_autocomplete_response().dump(),
+        return invocation_response::success(discord_interactions::empty_autocomplete_response().dump(),
                                             "application/json");
     } catch (const validation_error& ex) {
         std::cerr << "autocomplete handler validation failed: " << ex.what() << "\n";
-        return invocation_response::failure(ex.what(), "application/json");
+        return invocation_response::success(discord_interactions::empty_autocomplete_response().dump(), "application/json");
     } catch (const std::exception& ex) {
         std::cerr << "autocomplete handler failed: " << ex.what() << "\n";
-        return invocation_response::failure("internal error", "application/json");
+        return invocation_response::success(discord_interactions::empty_autocomplete_response().dump(), "application/json");
     }
 }
 

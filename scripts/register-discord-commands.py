@@ -106,54 +106,20 @@ def collect_command_paths(commands, prefix=None):
     return paths
 
 
-def collect_command_lambdas(commands_root: Path):
-    if not commands_root.exists():
-        return set()
-
-    return {
-        path.name
-        for path in commands_root.iterdir()
-        if path.is_dir() and path.name.startswith("discord-cmd-") and (path / "main.cpp").exists()
-    }
-
-
-def validate_command_mappings(commands, commands_root: Path):
-    defined_paths = collect_command_paths(commands)
-    registered_lambdas = {"discord-cmd-" + path.replace(" ", "-") for path in defined_paths}
-    existing_lambdas = collect_command_lambdas(commands_root)
-
-    missing_from_manifest = sorted(existing_lambdas - registered_lambdas)
-    missing_lambda_dirs = sorted(registered_lambdas - existing_lambdas)
-
-    if missing_from_manifest or missing_lambda_dirs:
-        problems = []
-        if missing_from_manifest:
-            problems.append(
-                "command Lambdas missing from the Discord command manifest: "
-                + ", ".join(missing_from_manifest)
-            )
-        if missing_lambda_dirs:
-            problems.append(
-                "Discord command manifest entries without matching Lambda folders: "
-                + ", ".join(missing_lambda_dirs)
-            )
-        raise RuntimeError("; ".join(problems))
-
-
 def validate_custom_commands(commands):
     collect_command_paths(commands)
 
 
-def validate_module_command_mappings(repo_root: Path):
-    validate_module_manifests(repo_root)
+def validate_module_command_mappings(repo_root: Path, module_paths=None):
+    validate_module_manifests(repo_root, module_paths)
 
-    modules = discover_modules(repo_root)
+    modules = discover_modules(repo_root, module_paths)
     registered_routes = set()
     for module in modules:
         routes = module["manifest"].get("routes", {}).get("commands", {})
         registered_routes.update(routes.keys())
 
-    defined_paths = collect_command_paths(all_module_commands(repo_root))
+    defined_paths = collect_command_paths(all_module_commands(repo_root, module_paths))
     missing_from_schema = sorted(registered_routes - defined_paths)
     missing_from_routes = sorted(defined_paths - registered_routes)
     if missing_from_schema or missing_from_routes:
@@ -234,8 +200,10 @@ def bulk_overwrite_commands(
         print(f"- {name} (id: {cmd_id})")
 
 
-def main():
-    repo_root = Path(__file__).resolve().parent.parent
+def _main(argv=None):
+    root_parser = argparse.ArgumentParser(add_help=False)
+    root_parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parent.parent)
+    repo_root = root_parser.parse_known_args(argv)[0].repo_root.resolve()
     load_dotenv(repo_root / ".env")
 
     parser = argparse.ArgumentParser(
@@ -247,10 +215,22 @@ def main():
         help="Path to JSON array of command definitions. Defaults to merged module schemas.",
     )
     parser.add_argument(
+        "--module-path",
+        action="append",
+        default=[],
+        help=(
+            "Module directory or module.manifest.json to include. Repeat to select "
+            "multiple modules; defaults to every installed module."
+        ),
+    )
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument(
         "--guild-id",
         default=os.getenv("DISCORD_GUILD_ID"),
         help="Guild ID for instant command updates. If omitted, registers globally.",
     )
+    scope.add_argument("--global", dest="global_scope", action="store_true",
+                       help="Register globally even when DISCORD_GUILD_ID is set.")
     parser.add_argument(
         "--application-id",
         default=os.getenv("DISCORD_APPLICATION_ID"),
@@ -276,18 +256,25 @@ def main():
         action="store_true",
         help="Validate command definitions against command Lambda folders without calling Discord.",
     )
-    args = parser.parse_args()
+    parser.add_argument("--repo-root", type=Path, default=repo_root)
+    args = parser.parse_args(argv)
+    repo_root = args.repo_root.resolve()
+
+    if args.commands_file and args.module_path:
+        parser.error("--commands-file and --module-path cannot be used together")
+
+    module_paths = args.module_path or None
 
     if args.commands_file:
         commands = read_commands(Path(args.commands_file))
     else:
-        commands = all_module_commands(repo_root)
+        commands = all_module_commands(repo_root, module_paths)
 
     if not args.skip_validation:
         if args.commands_file:
             validate_custom_commands(commands)
         else:
-            validate_module_command_mappings(repo_root)
+            validate_module_command_mappings(repo_root, module_paths)
         print("Command manifest validation passed.")
 
     if args.validate_only:
@@ -297,6 +284,8 @@ def main():
         raise RuntimeError("Missing application id. Use --application-id or DISCORD_APPLICATION_ID.")
     if not args.bot_token:
         raise RuntimeError("Missing bot token. Use --bot-token or DISCORD_BOT_TOKEN.")
+    if args.global_scope:
+        args.guild_id = None
     if args.guild_id:
         commands = strip_global_only_fields(commands)
     bulk_overwrite_commands(
@@ -308,9 +297,13 @@ def main():
     )
 
 
-if __name__ == "__main__":
+def main(argv=None):
     try:
-        main()
+        return _main(argv) or 0
     except (RuntimeError, ModuleError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
-        sys.exit(1)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

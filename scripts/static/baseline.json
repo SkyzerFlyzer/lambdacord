@@ -1,0 +1,237 @@
+[
+  {
+    "file": "modules/ark-shared/include/ark_shared/admin_access.hpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/ark_common.hpp",
+    "check": "useStlAlgorithm",
+    "count": 2
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/ark_entitlement.hpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/ark_pollers.hpp",
+    "check": "passedByValue",
+    "count": 1
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/ark_pollers.hpp",
+    "check": "useStlAlgorithm",
+    "count": 3
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/ark_pollers.hpp",
+    "check": "variableScope",
+    "count": 1
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/ark_runtime.hpp",
+    "check": "functionConst",
+    "count": 2
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/ark_runtime.hpp",
+    "check": "functionStatic",
+    "count": 4
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/autocomplete_support.hpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/cluster_handler.hpp",
+    "check": "useStlAlgorithm",
+    "count": 4
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/cluster_regeneration.hpp",
+    "check": "useStlAlgorithm",
+    "count": 2
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/discord_posting.hpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/mod_change.hpp",
+    "check": "shadowFunction",
+    "count": 1
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/mod_change.hpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/polling_control.hpp",
+    "check": "passedByValue",
+    "count": 1
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/polling_control.hpp",
+    "check": "useStlAlgorithm",
+    "count": 5
+  },
+  {
+    "file": "modules/ark-shared/include/ark_shared/rate_push.hpp",
+    "check": "useStlAlgorithm",
+    "count": 4
+  },
+  {
+    "file": "modules/ark-survival-ascended/lambdas/ark/ark_handlers.hpp",
+    "check": "knownConditionTrueFalse",
+    "count": 3
+  },
+  {
+    "file": "modules/ark-survival-ascended/lambdas/ark/ark_handlers.hpp",
+    "check": "useStlAlgorithm",
+    "count": 7
+  },
+  {
+    "file": "modules/ark-survival-evolved/lambdas/arkse/ark_handlers.hpp",
+    "check": "knownConditionTrueFalse",
+    "count": 3
+  },
+  {
+    "file": "modules/ark-survival-evolved/lambdas/arkse/ark_handlers.hpp",
+    "check": "useStlAlgorithm",
+    "count": 6
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/discord-cmd-nitrado-forget/main.cpp",
+    "check": "bugprone-unchecked-optional-access",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/discord-cmd-nitrado-link/main.cpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/discord-cmd-nitrado-list-accounts/main.cpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/discord-cmd-nitrado-unlink/main.cpp",
+    "check": "useStlAlgorithm",
+    "count": 3
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-error-copy.hpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-listing-store.hpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-server-action-flow.hpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-server-action.hpp",
+    "check": "functionConst",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-server-action.hpp",
+    "check": "useStlAlgorithm",
+    "count": 2
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-server-action.hpp",
+    "check": "variableScope",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-server-info-pages.hpp",
+    "check": "rethrowNoCurrentException",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-server-list-pages.hpp",
+    "check": "rethrowNoCurrentException",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-server-list-pages.hpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-services-picker.hpp",
+    "check": "danglingTemporaryLifetime",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-services-picker.hpp",
+    "check": "rethrowNoCurrentException",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/commands/nitrado-services-picker.hpp",
+    "check": "useStlAlgorithm",
+    "count": 2
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/components/discord-component-nitrado-server-info/main.cpp",
+    "check": "bugprone-unchecked-optional-access",
+    "count": 3
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/components/discord-component-nitrado-server-list/main.cpp",
+    "check": "bugprone-unchecked-optional-access",
+    "count": 3
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/nitrado/client.hpp",
+    "check": "danglingTemporaryLifetime",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/nitrado/client.hpp",
+    "check": "shadowFunction",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/nitrado/nitrado-access-policy.hpp",
+    "check": "useStlAlgorithm",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/nitrado/nitrado-deadline.hpp",
+    "check": "knownConditionTrueFalse",
+    "count": 1
+  },
+  {
+    "file": "modules/nitrado-core/lambdas/nitrado/nitrado-ownership-policy.hpp",
+    "check": "useStlAlgorithm",
+    "count": 4
+  },
+  {
+    "file": "src/include/discord_interactions/autocomplete.hpp",
+    "check": "useStlAlgorithm",
+    "count": 3
+  },
+  {
+    "file": "src/include/discord_interactions/components_v2.hpp",
+    "check": "useStlAlgorithm",
+    "count": 6
+  },
+  {
+    "file": "src/include/discord_interactions/custom_id.hpp",
+    "check": "unreadVariable",
+    "count": 1
+  }
+]

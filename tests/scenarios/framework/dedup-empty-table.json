@@ -1,0 +1,83 @@
+{
+  "lambda": "discord-cmd-test-dedup",
+  "mocks": [
+    {
+      "service": "discord",
+      "method": "PATCH",
+      "path": "^/api/v10/webhooks/test-app/test-token/messages/@original$",
+      "status": 200,
+      "body": {}
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "id": "optout",
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "dedup"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "id": "optout",
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "dedup"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "$exact": {
+            "ok": true
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "$exact": {
+            "ok": true
+          }
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/test-app/test-token/messages/@original"
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/test-app/test-token/messages/@original"
+      }
+    ]
+  },
+  "env": {
+    "DISCORD_IDEMPOTENCY_TABLE": ""
+  }
+}

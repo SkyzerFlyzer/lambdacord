@@ -1,0 +1,236 @@
+{
+  "lambda": "discord-application-command-handler",
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-cmd-unknown/invocations$",
+      "status": 404,
+      "headers": {
+        "x-amzn-ErrorType": "ResourceNotFoundException"
+      },
+      "body": {
+        "__type": "ResourceNotFoundException",
+        "message": "Function not found"
+      }
+    },
+    {
+      "service": "discord",
+      "method": "PATCH",
+      "path": "^/api/v10/webhooks/(unknown|invalid|permanent|transient)/token/messages/@original$",
+      "responses": [
+        {
+          "status": 200
+        },
+        {
+          "status": 200
+        },
+        {
+          "status": 404
+        },
+        {
+          "status": 503
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "unknown"
+        },
+        "application_id": "unknown",
+        "token": "token"
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {}
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {},
+        "application_id": "invalid",
+        "token": "token",
+        "member": 42
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {},
+        "application_id": "permanent",
+        "token": "token"
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {},
+        "application_id": "transient",
+        "token": "token"
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "errorMessage": {
+            "$contains": "router reply failed"
+          }
+        }
+      }
+    ],
+    "requests": {
+      "count": 5,
+      "matching": [
+        {
+          "match": {
+            "service": "lambda",
+            "path": "/2015-03-31/functions/discord-cmd-unknown/invocations"
+          },
+          "count": 1
+        },
+        {
+          "match": {
+            "service": "discord",
+            "method": "PATCH",
+            "path": "/api/v10/webhooks/unknown/token/messages/@original",
+            "body": {
+              "$exact": {
+                "content": "",
+                "embeds": [
+                  {
+                    "title": "Unavailable",
+                    "description": "That command isn't available right now.",
+                    "color": 15548997
+                  }
+                ],
+                "allowed_mentions": {
+                  "parse": []
+                }
+              }
+            },
+            "status": 200
+          },
+          "count": 1
+        },
+        {
+          "match": {
+            "service": "discord",
+            "method": "PATCH",
+            "path": "/api/v10/webhooks/invalid/token/messages/@original",
+            "body": {
+              "$exact": {
+                "content": "",
+                "embeds": [
+                  {
+                    "title": "Unavailable",
+                    "description": "Sorry, something went wrong with that interaction. Please try again.",
+                    "color": 15548997
+                  }
+                ],
+                "allowed_mentions": {
+                  "parse": []
+                }
+              }
+            },
+            "status": 200
+          },
+          "count": 1
+        },
+        {
+          "match": {
+            "service": "discord",
+            "method": "PATCH",
+            "path": "/api/v10/webhooks/permanent/token/messages/@original",
+            "body": {
+              "$exact": {
+                "content": "",
+                "embeds": [
+                  {
+                    "title": "Unavailable",
+                    "description": "Sorry, something went wrong with that interaction. Please try again.",
+                    "color": 15548997
+                  }
+                ],
+                "allowed_mentions": {
+                  "parse": []
+                }
+              }
+            },
+            "status": 404
+          },
+          "count": 1
+        },
+        {
+          "match": {
+            "service": "discord",
+            "method": "PATCH",
+            "path": "/api/v10/webhooks/transient/token/messages/@original",
+            "body": {
+              "$exact": {
+                "content": "",
+                "embeds": [
+                  {
+                    "title": "Unavailable",
+                    "description": "Sorry, something went wrong with that interaction. Please try again.",
+                    "color": 15548997
+                  }
+                ],
+                "allowed_mentions": {
+                  "parse": []
+                }
+              }
+            },
+            "status": 503
+          },
+          "count": 1
+        },
+        {
+          "match": {
+            "service": "discord",
+            "method": "PATCH",
+            "body": {
+              "$absent": [
+                "flags"
+              ]
+            }
+          },
+          "count": 4
+        }
+      ]
+    }
+  }
+}

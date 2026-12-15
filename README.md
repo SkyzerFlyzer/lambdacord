@@ -37,10 +37,17 @@ Build every framework and installed-module Lambda
 scripts/build-all-lambdas.sh
 ```
 
+To build and deploy only a chosen module set, repeat `--module-path` on both
+commands (the framework router Lambdas are always included):
+
+```bash
+scripts/build-all-lambdas.sh --module-path modules/nitrado-core --module-path modules/ark-survival-ascended
+scripts/terraform-deploy.sh apply --module-path modules/nitrado-core --module-path modules/ark-survival-ascended
+```
+
 Run the fast unit tests:
 
 ```bash
-scripts/test-unit.sh                  # C++ (doctest), inside the builder image
 python3 -m pytest tests/unit/python   # Python (pytest), no Docker
 ```
 
@@ -51,11 +58,19 @@ scripts/test-local-discord-lambdas.sh
 ```
 
 Register your commands with Discord (guild-scoped is instant — use it while
-iterating; omit `DISCORD_GUILD_ID` for global):
+iterating; pass `--global` for global registration):
 
 ```bash
 DISCORD_BOT_TOKEN="..." DISCORD_APPLICATION_ID="..." DISCORD_GUILD_ID="..." \
 python3 scripts/register-discord-commands.py
+```
+
+For global registration, add `--global` to the command and omit
+`DISCORD_GUILD_ID`.
+
+```bash
+DISCORD_BOT_TOKEN="..." DISCORD_APPLICATION_ID="..." \
+python3 scripts/register-discord-commands.py --global
 ```
 
 Deploy with Terraform (regenerates module wiring, builds zips, then applies;

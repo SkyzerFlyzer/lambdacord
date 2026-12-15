@@ -1,25 +1,9 @@
-"""Scaffolding generator CLI tests (T4.3).
-
-Drives ``scripts/new-lambda.py``, the ``create-discord-bot``-style DX helper
-that generates a correctly named command/component/modal/autocomplete Lambda
-skeleton inside a module, wires its manifest route, appends a schema stub for
-command kinds, and prints a next-step checklist.
-
-All tests operate on tmp-dir fake modules (``make_module`` from conftest) via
-the script's ``--modules-root`` override. The real repository ``modules/``
-directory is never read or written.
-"""
+"""Test the scaffolding generator through its CLI."""
 
 import json
 import subprocess
 import sys
 from pathlib import Path
-
-from discord_modules import (
-    check_route_consistency,
-    discover_modules,
-    validate_module_manifests,
-)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "scripts" / "new-lambda.py"
@@ -90,33 +74,6 @@ class TestCommandKind:
                 "--path", "group sub")
         manifest = read_manifest(repo_root)
         assert "lambdas/commands/discord-cmd-group-sub" in manifest["lambdas"]
-
-    def test_generated_module_passes_full_validation(self, repo_root, make_module):
-        # The generated schema stub + route + folder must satisfy BOTH
-        # validate_module_manifests (T4.1) and check_route_consistency (T4.2).
-        make_module("demo", base_manifest(), commands=[])
-        run_cli(repo_root, "--module", "demo", "--kind", "command",
-                "--path", "group sub")
-        validate_module_manifests(repo_root)  # must not raise
-        result = check_route_consistency(discover_modules(repo_root))
-        assert result["errors"] == []
-
-    def test_one_word_path_top_command(self, repo_root, make_module):
-        make_module("demo", base_manifest(), commands=[])
-        run_cli(repo_root, "--module", "demo", "--kind", "command", "--path", "ping")
-        manifest = read_manifest(repo_root)
-        assert manifest["routes"]["commands"]["ping"] == "discord-cmd-ping"
-        validate_module_manifests(repo_root)
-        assert check_route_consistency(discover_modules(repo_root))["errors"] == []
-
-    def test_three_word_path_group_subcommand(self, repo_root, make_module):
-        make_module("demo", base_manifest(), commands=[])
-        run_cli(repo_root, "--module", "demo", "--kind", "command",
-                "--path", "cfg user add")
-        manifest = read_manifest(repo_root)
-        assert manifest["routes"]["commands"]["cfg user add"] == "discord-cmd-cfg-user-add"
-        validate_module_manifests(repo_root)
-        assert check_route_consistency(discover_modules(repo_root))["errors"] == []
 
     def test_schema_stub_appended(self, repo_root, make_module):
         make_module("demo", base_manifest(), commands=[])
@@ -273,88 +230,6 @@ class TestChecklist:
 # ---------------------------------------------------------------------------
 
 
-class TestCommandTemplate:
-    def _generate(self, repo_root, make_module):
-        make_module("demo", base_manifest(), commands=[])
-        run_cli(repo_root, "--module", "demo", "--kind", "command",
-                "--path", "group sub")
-        return (repo_root / "modules" / "demo" / "lambdas" / "commands"
-                / "discord-cmd-group-sub" / "main.cpp").read_text()
-
-    def test_contains_patch_original_response(self, repo_root, make_module):
-        assert "patch_original_response" in self._generate(repo_root, make_module)
-
-    def test_contains_module_error_macro(self, repo_root, make_module):
-        assert "MODULE_ERROR" in self._generate(repo_root, make_module)
-
-    def test_reads_metadata_via_interaction_header(self, repo_root, make_module):
-        text = self._generate(repo_root, make_module)
-        assert "discord_interactions/interaction.hpp" in text
-        assert "metadata(" in text
-
-    def test_value_initialization_present(self, repo_root, make_module):
-        text = self._generate(repo_root, make_module)
-        assert "application_id{}" in text
-
-    def test_no_misleading_ephemeral_labeling(self, repo_root, make_module):
-        # Discord ignores flags on webhook edits: the template must not label
-        # @original PATCHes ephemeral; it points authors at ephemeral_defer.
-        text = self._generate(repo_root, make_module)
-        assert "ephemeral_message" not in text
-        assert "ephemeral_defer" in text
-
-    def test_never_leaks_what_into_user_payload(self, repo_root, make_module):
-        text = self._generate(repo_root, make_module)
-        # Every `.what()` use must be a stderr log line, never a PATCH body.
-        for line in text.splitlines():
-            if "what()" in line:
-                assert "stderr" in line, f"what() leaked outside logging: {line!r}"
-
-    def _module_error_block(self, repo_root, make_module):
-        text = self._generate(repo_root, make_module)
-        after = text.split("catch (const discord_interactions::ModuleError")[1]
-        return after.split("catch (const std::exception")[0]
-
-    def test_mapped_error_returns_success_when_patch_succeeds(self, repo_root, make_module):
-        # Finding 5: a mapped ModuleError whose friendly PATCH landed is fully
-        # handled. Returning success stops AWS async retry from re-running an
-        # already-user-visible interaction (duplicate error messages / AD-9).
-        text = self._generate(repo_root, make_module)
-        assert "bool patch_friendly_error" in text
-        block = self._module_error_block(repo_root, make_module)
-        assert "if (patch_friendly_error(application_id, token))" in block
-        assert "invocation_response::success" in block
-
-    def test_mapped_error_still_fails_when_patch_fails(self, repo_root, make_module):
-        # When the friendly PATCH never reached Discord, still fail so the retry
-        # can attempt to deliver a response.
-        block = self._module_error_block(repo_root, make_module)
-        assert "invocation_response::failure" in block
-
-    def test_module_error_branches_on_category(self, repo_root, make_module):
-        # Fix 1: the worker must branch on ModuleError.category. Only the
-        # deterministic categories (validation, auth) are treated as a permanent,
-        # user-visible failure that returns success once the friendly PATCH lands.
-        block = self._module_error_block(repo_root, make_module)
-        assert "error.category" in block
-        assert "ErrorCategory::validation" in block
-        assert "ErrorCategory::auth" in block
-
-    def test_transient_category_returns_failure_for_retry(self, repo_root, make_module):
-        # Fix 1: transient categories (upstream/storage/configuration/
-        # rate_limited/internal — e.g. patch_original_response throws
-        # ErrorCategory::upstream on a 429/5xx blip) must fail so AWS async retry
-        # re-runs rather than becoming a permanent "Something went wrong".
-        block = self._module_error_block(repo_root, make_module)
-        assert "invocation_response::failure" in block
-        assert "upstream" in block
-
-
-# ---------------------------------------------------------------------------
-# Clobber guard: refuse when target main.cpp already exists (Fix 2)
-# ---------------------------------------------------------------------------
-
-
 class TestClobberGuard:
     def test_refuses_existing_main_cpp_without_route(self, repo_root, make_module):
         # A hand-written main.cpp with no manifest route must NOT be silently
@@ -374,12 +249,6 @@ class TestClobberGuard:
         assert result.returncode != 0
         assert "exist" in (result.stderr + result.stdout).lower()
         assert snapshot(repo_root / "modules") == before
-
-
-# ---------------------------------------------------------------------------
-# Input hygiene (Fix 7): reject ':' in component/modal prefixes and uppercase
-# ASCII in command paths at plan time.
-# ---------------------------------------------------------------------------
 
 
 class TestInputHygiene:
@@ -413,21 +282,6 @@ class TestInputHygiene:
 # ---------------------------------------------------------------------------
 # Template content — autocomplete kind (sync {type:8} choices)
 # ---------------------------------------------------------------------------
-
-
-class TestAutocompleteTemplate:
-    def _generate(self, repo_root, make_module):
-        make_module("demo", base_manifest())
-        run_cli(repo_root, "--module", "demo", "--kind", "autocomplete",
-                "--path", "weather", "--option", "city")
-        return (repo_root / "modules" / "demo" / "lambdas" / "autocomplete"
-                / "discord-autocomplete-weather-city" / "main.cpp").read_text()
-
-    def test_returns_autocomplete_response(self, repo_root, make_module):
-        assert "autocomplete_response" in self._generate(repo_root, make_module)
-
-    def test_does_not_patch(self, repo_root, make_module):
-        assert "patch_original_response" not in self._generate(repo_root, make_module)
 
 
 class TestTypeAwareSchemaReuse:

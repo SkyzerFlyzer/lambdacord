@@ -1,0 +1,2 @@
+set output diag
+match functionDecl(isDefinition(), unless(hasDescendant(cxxMemberCallExpr(callee(cxxMethodDecl(hasName("IsSuccess")))))), forEachDescendant(cxxMemberCallExpr(callee(cxxMethodDecl(hasName("GetResult"), ofClass(classTemplateSpecializationDecl(hasName("::Aws::Utils::Outcome")))))).bind("hazard")))

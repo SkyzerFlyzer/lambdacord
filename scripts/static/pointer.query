@@ -1,0 +1,3 @@
+set output diag
+match cxxConstructExpr(hasDeclaration(cxxConstructorDecl(ofClass(classTemplateSpecializationDecl(hasName("::std::basic_string"))))), hasAnyArgument(ignoringParenImpCasts(callExpr(hasType(pointerType()), callee(functionDecl(matchesName("(^|::)(curl_easy_escape|curl_easy_init|curl_slist_append|getenv|sodium_.*)$"))))))).bind("hazard")
+match cxxOperatorCallExpr(hasOverloadedOperatorName("<<"), hasAnyArgument(ignoringParenImpCasts(callExpr(hasType(pointerType()), callee(functionDecl(matchesName("(^|::)(curl_easy_escape|curl_easy_init|curl_slist_append|getenv|sodium_.*)$"))))))).bind("hazard")

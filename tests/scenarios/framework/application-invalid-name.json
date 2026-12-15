@@ -1,0 +1,64 @@
+{
+  "lambda": "discord-application-command-handler",
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-cmd-invalid-name/invocations$",
+      "status": 400,
+      "headers": {
+        "x-amzn-ErrorType": "ValidationException"
+      },
+      "body": {
+        "__type": "ValidationException",
+        "message": "invalid"
+      }
+    },
+    {
+      "service": "discord",
+      "method": "PATCH",
+      "path": "^/api/v10/webhooks/app/tok/messages/@original$",
+      "status": 200
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "application_id": "app",
+        "token": "tok",
+        "data": {
+          "name": "invalid-name"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "path": "/2015-03-31/functions/discord-cmd-invalid-name/invocations"
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/app/tok/messages/@original",
+        "body": {
+          "embeds": {
+            "$contains": {
+              "description": "That command isn't available right now."
+            }
+          }
+        }
+      }
+    ]
+  }
+}

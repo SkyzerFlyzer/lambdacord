@@ -29,12 +29,33 @@ as deterministic:
 - Only the **deterministic** categories (`validation`, `auth`) warrant a
   friendly PATCH plus a success return.
 - The **transient** categories (`upstream`, `storage`, `configuration`,
-  `rate_limited`, `internal` — e.g. `patch_original_response` throwing
-  `ErrorCategory::upstream` on a 429/5xx blip) must return a Lambda failure
-  so AWS async retry re-runs instead of burning the interaction on a
-  permanent "Something went wrong".
+  `rate_limited`, `internal` — e.g. a 429/5xx blip from
+  `patch_original_response`) must return a Lambda failure so AWS async retry
+  re-runs instead of burning the interaction on a permanent "Something went
+  wrong".
+
+Discord REST HTTP 400 and 404 responses map to `validation`; 401 and 403 map
+to `auth`. These known permanent client/auth failures can be handled with
+safe user-facing copy without retrying the worker. HTTP 429 maps to
+`rate_limited`, while 5xx, transport failures, and other unmapped statuses
+map to `upstream` and remain retryable.
+
+## Async router failures
+
+The command, component, and modal routers log unknown worker routes and send
+fixed friendly embeds, then return success. Invalid interactions receive generic
+copy when their application ID and token are readable; otherwise they succeed
+without a reply. Commands and modals PATCH `@original`; components send an
+ephemeral followup without editing the clicked message. Replies use one attempt bounded by the Lambda deadline. Invalid Lambda names are treated as unknown routes.
+Validation and auth failures return success, while transient failures return
+failure for AWS retry. Other worker invoke failures return failure without a
+reply, allowing AWS to retry.
 
 ## Never leak internals
+
+All user-facing Discord copy must be sent in an embed. The only exception is a
+message already using the Components V2 flag, which must be edited with a V2
+Container instead.
 
 Never pass raw internal exception text, upstream API bodies, AWS SDK errors,
 provider errors, or `ex.what()` directly to Discord users or browser-facing
@@ -56,27 +77,6 @@ Lambda can receive the same interaction twice. The framework's default
 posture is the **completion marker, not a claim** (AD-9): record success only
 after the user-visible PATCH, so duplicates of a success skip while retries
 of a crash correctly re-run and the user always gets a response.
-
-### In-process guard (same warm container)
-
-`CompletedInteractions` (`idempotency.hpp`) guards against re-doing work that
-already completed on the same warm container. `was_completed` is a const,
-side-effect-free check, and `mark_completed` records an id with true LRU
-eviction.
-
-Usage contract — **check → act → PATCH → mark**:
-
-1. `if (completed.was_completed(id)) return;` — skip already-finished work.
-2. Do the work and PATCH `@original` — the user-visible effect.
-3. `completed.mark_completed(id);` — **only after** the PATCH succeeded.
-
-Never `mark_completed` before the user-visible effect has happened: marking
-first means a crash before the PATCH leaves the user stuck on "thinking…"
-because the retry would see the marker and skip it.
-
-Scope honestly: this catches duplicates on the **same warm container** only;
-retries minutes later often land on a cold container with an empty guard. Do
-not wire this into router Lambdas — workers own the decision.
 
 ### Durable cross-container dedup
 

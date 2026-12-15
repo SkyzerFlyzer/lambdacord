@@ -2,6 +2,13 @@ aws_region          = "us-east-1"
 discord_public_key  = "replace-with-your-discord-public-key"
 lambda_architecture = "arm64"
 
+# Optional email for the monthly billing alert; leave empty to disable it.
+billing_alert_email = ""
+
 tags = {
   Environment = "dev"
 }
+
+# Nitrado module token keyring (generate each 64-character hex key securely).
+# nitrado_oauth_token_keys       = "k1:<64-lowercase-hex-characters>"
+# nitrado_oauth_token_key_active = "k1"

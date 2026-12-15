@@ -32,7 +32,7 @@ and Terraform.
   DynamoDB-backed interaction dedup (completion-marker default, at-most-once
   claim opt-in).
 - **Developer tooling** — a scaffolding generator for new module Lambdas, a
-  fast C++ (doctest) and Python (pytest) unit-test layer, and a GitHub
+  scenario and Python tooling checks, and a GitHub
   Actions CI workflow that runs both plus static checks on every push and
   pull request.
 

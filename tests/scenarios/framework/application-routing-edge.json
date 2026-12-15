@@ -1,0 +1,69 @@
+{
+  "lambda": "discord-application-command-handler",
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/[^/]+/invocations$",
+      "status": 202
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "type": "bad",
+          "name": "hello"
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "type": 2,
+          "name": "ÉCOLE User"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "body": {
+          "ok": true
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "path": "/2015-03-31/functions/discord-cmd-hello/invocations",
+        "body": {
+          "type": 2,
+          "data": {
+            "type": "bad",
+            "name": "hello"
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "path": "/2015-03-31/functions/discord-usercmd-%C3%89cole-user/invocations",
+        "body": {
+          "type": 2,
+          "data": {
+            "type": 2,
+            "name": "ÉCOLE User"
+          }
+        }
+      }
+    ]
+  }
+}

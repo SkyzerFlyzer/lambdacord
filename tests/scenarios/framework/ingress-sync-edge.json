@@ -1,0 +1,237 @@
+{
+  "lambda": "discord-interactions",
+  "env": {
+    "DISCORD_SYNC_RESPONSE_ROUTES": " admin group open , form ,,"
+  },
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-(application-command|message-component|modal)-handler/invocations$",
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "type": 9,
+            "data": {
+              "custom_id": "form:open",
+              "title": "Form",
+              "components": [
+                {
+                  "type": 1,
+                  "components": [
+                    {
+                      "type": 4,
+                      "custom_id": "value",
+                      "label": "Value",
+                      "style": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "status": 202
+        },
+        {
+          "status": 200,
+          "body": {
+            "type": 9,
+            "data": {
+              "custom_id": "form:open",
+              "title": "Form",
+              "components": [
+                {
+                  "type": 1,
+                  "components": [
+                    {
+                      "type": 4,
+                      "custom_id": "value",
+                      "label": "Value",
+                      "style": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "status": 202
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":2,\"data\":{\"name\":\"admin\",\"options\":[{\"type\":2,\"name\":\"group\",\"options\":[{\"type\":1,\"name\":\"open\"}]}]}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":2,\"data\":{\"name\":\"admin\",\"options\":[{\"type\":1,\"name\":\"group\"}]}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":3,\"data\":{\"custom_id\":\"form:123\"}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":3,\"data\":{\"custom_id\":3}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":3,\"data\":{\"custom_id\":\":abc\"}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":5,\"data\":{\"custom_id\":\"form:123\"}}",
+        "isBase64Encoded": false
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 9
+            }
+          }
+        }
+      },
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 5
+            }
+          }
+        }
+      },
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 9
+            }
+          }
+        }
+      },
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 6
+            }
+          }
+        }
+      },
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 6
+            }
+          }
+        }
+      },
+      {
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "type": 5
+            }
+          }
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "RequestResponse"
+        }
+      },
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        }
+      },
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "RequestResponse"
+        }
+      },
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        }
+      },
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        }
+      },
+      {
+        "service": "lambda",
+        "headers": {
+          "x-amz-invocation-type": "Event"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "modules/nitrado-core/lambdas/nitrado/nitrado-oauth-common.hpp:nitrado_oauth::ClientLifecycle<Aws::DynamoDB::DynamoDBClient>::shutdown()": "The Lambda runtime loop does not return under RIE, so shutdown runs only when the process exits normally.",
+  "modules/nitrado-core/lambdas/nitrado/nitrado-oauth-common.hpp:nitrado_oauth::shutdown_clients()": "The Lambda runtime loop does not return under RIE, so shutdown runs only when the process exits normally.",
+  "modules/nitrado-core/lambdas/nitrado/nitrado-oauth-common.hpp:nitrado_oauth::cleanup_shared_libraries()": "The Lambda runtime loop does not return under RIE, so shutdown runs only when the process exits normally."
+}

@@ -6,17 +6,18 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 LAMBDA_ARCH="${LAMBDA_ARCH:-arm64}"
 LAMBDA_BUILDER_IMAGE="${LAMBDA_BUILDER_IMAGE:-lambdacord-lambda-builder:${LAMBDA_ARCH}}"
 DIFF_RANGE="${STATIC_CHECKS_DIFF_RANGE:-}"
+ALL=0
 
 usage() {
   cat <<'EOF'
 Usage:
-  scripts/pre-commit-static-checks.sh [--diff-range <ref>...<ref>] [<lambda-dir>...]
+  scripts/pre-commit-static-checks.sh [--all | --diff-range <ref>...<ref>] [<lambda-dir>...]
 
 Without arguments, the script discovers staged files (git diff --cached) and
-runs checks for any affected Lambda folder that contains a main.cpp entry point.
+runs checks for affected Lambda dependencies.
 
 With --diff-range (or the STATIC_CHECKS_DIFF_RANGE env var), the affected files
-are discovered from `git diff --name-only <range>` instead of the staged index.
+are discovered from the base ref and working changes across installed repos.
 This is how CI analyzes a whole PR on a fresh checkout with an empty index.
 Everything else about tool selection and behavior is identical.
 EOF
@@ -41,6 +42,10 @@ while [[ $# -gt 0 ]]; do
       DIFF_RANGE="${1#*=}"
       shift
       ;;
+    --all)
+      ALL=1
+      shift
+      ;;
     *)
       POSITIONAL_ARGS+=("$1")
       shift
@@ -48,6 +53,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if [[ "${ALL}" == 1 && ( -n "${DIFF_RANGE}" || ${#POSITIONAL_ARGS[@]} -gt 0 ) ]]; then
+  echo "--all cannot be combined with a diff range or explicit targets." >&2
+  exit 1
+fi
 if [[ ${#POSITIONAL_ARGS[@]} -gt 0 ]]; then
   set -- "${POSITIONAL_ARGS[@]}"
 else
@@ -56,6 +65,12 @@ fi
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "Docker is required but was not found in PATH." >&2
+  exit 1
+fi
+
+CHECK_JOBS="${STATIC_CHECK_JOBS:-$(python3 "${SCRIPT_DIR}/lib/job_count.py" static)}"
+if [[ ! "${CHECK_JOBS}" =~ ^[1-9][0-9]*$ ]]; then
+  echo "STATIC_CHECK_JOBS must be a positive integer." >&2
   exit 1
 fi
 
@@ -72,106 +87,70 @@ case "${LAMBDA_ARCH}" in
     ;;
 esac
 
-ALL_TARGETS=()
-while IFS= read -r line; do
-  ALL_TARGETS+=("${line}")
-done < <(
-  find "${REPO_ROOT}/src/lambdas" "${REPO_ROOT}/modules" -type f -name 'main.cpp' -print 2>/dev/null \
-    | sed "s#/main.cpp\$##" \
-    | sort
-)
-
-if [[ ${#ALL_TARGETS[@]} -eq 0 ]]; then
-  echo "No Lambda targets with main.cpp were found." >&2
-  exit 1
-fi
-
 SELECTED_TARGETS=()
-
-has_target() {
-  local candidate="$1"
-  local existing
-
-  for existing in "${SELECTED_TARGETS[@]-}"; do
-    if [[ "${existing}" == "${candidate}" ]]; then
-      return 0
-    fi
-  done
-
-  return 1
-}
-
+SCENARIO_CHANGES=0
 package_name_for_target() {
   local target="$1"
-  local rel_target="${target#${REPO_ROOT}/}"
   local package_name
-
   package_name="$(basename "${target}")"
-  case "${rel_target}" in
-    modules/nitrado/lambdas/oauth-*)
-      package_name="nitrado-${package_name}"
-      ;;
+  case "${target#${REPO_ROOT}/}" in
+    modules/nitrado-core/lambdas/oauth-*|modules/nitrado-core/lambdas/token-refresher) package_name="nitrado-${package_name}" ;;
   esac
-
   printf '%s\n' "${package_name}"
 }
-
-add_target() {
-  local candidate="$1"
-  local absolute_candidate
-
-  if [[ -d "${candidate}" ]]; then
-    absolute_candidate="$(cd "${candidate}" && pwd)"
-    if ! has_target "${absolute_candidate}"; then
-      SELECTED_TARGETS+=("${absolute_candidate}")
-    fi
-  fi
-}
-
 if [[ $# -gt 0 ]]; then
-  for arg in "$@"; do
-    if [[ ! -d "${arg}" ]]; then
-      echo "Target directory does not exist: ${arg}" >&2
+  for target in "$@"; do
+    if [[ ! -d "${target}" ]]; then
+      echo "Target directory does not exist: ${target}" >&2
       exit 1
     fi
-    add_target "${arg}"
+    SELECTED_TARGETS+=("$(cd "${target}" && pwd)")
   done
 else
-  STAGED_FILES=()
-  if [[ -n "${DIFF_RANGE}" ]]; then
-    while IFS= read -r line; do
-      STAGED_FILES+=("${line}")
-    done < <(git -C "${REPO_ROOT}" diff --name-only --diff-filter=ACMR "${DIFF_RANGE}")
+  selection_file="$(mktemp)"
+  targets_file="$(mktemp)"
+  trap 'rm -f "${selection_file}" "${targets_file}"' EXIT
+  if [[ "${ALL}" == 1 ]]; then
+    printf '%s\n' '{"analysis": {}, "scenarios": {}}' > "${selection_file}"
+  elif [[ -n "${DIFF_RANGE}" ]]; then
+    python3 "${REPO_ROOT}/scripts/affected.py" --base "${DIFF_RANGE%%...*}" --json > "${selection_file}"
   else
-    while IFS= read -r line; do
-      STAGED_FILES+=("${line}")
-    done < <(git -C "${REPO_ROOT}" diff --cached --name-only --diff-filter=ACMR)
+    python3 "${REPO_ROOT}/scripts/affected.py" --staged --json > "${selection_file}"
   fi
-
-  for staged_file in "${STAGED_FILES[@]}"; do
-    [[ "${staged_file}" == *.cpp || "${staged_file}" == *.cc || "${staged_file}" == *.cxx || "${staged_file}" == *.hpp || "${staged_file}" == *.hh || "${staged_file}" == *.h ]] || continue
-
-    # Shared framework headers are compiled into every Lambda, and the unit
-    # suite deliberately excludes the curl/AWS-including ones — a change under
-    # src/include therefore affects every Lambda target, not none.
-    if [[ "${staged_file}" == src/include/* ]]; then
-      for target in "${ALL_TARGETS[@]}"; do
-        add_target "${target}"
-      done
-      continue
-    fi
-
-    staged_dir="${REPO_ROOT}/$(dirname "${staged_file}")"
-
-    for target in "${ALL_TARGETS[@]}"; do
-      if [[ "${staged_dir}" == "${target}" || "${staged_dir}" == "${target}"/* || "${target}" == "${staged_dir}"/* ]]; then
-        add_target "${target}"
-      fi
-    done
-  done
+  python3 - "${REPO_ROOT}" "${selection_file}" "${ALL}" > "${targets_file}" <<'PYCODE'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+sys.path[:0] = [str(root / 'scripts/lib'), str(root / 'tests/scenarios')]
+from lib.scenario import Catalog
+catalog = Catalog()
+selected = set(json.loads(Path(sys.argv[2]).read_text())['analysis'])
+if sys.argv[3] == '1':
+    selected = set(catalog.lambdas)
+for path in (root / 'modules').glob('*/tests/scenarios/families.json'):
+    for representative, siblings in json.loads(path.read_text()).items():
+        if representative not in catalog.lambdas or any(name not in catalog.lambdas for name in siblings):
+            raise ValueError(f'{path}: analysis family contains an unknown Lambda')
+        if selected.intersection(siblings):
+            selected.difference_update(siblings)
+            selected.add(representative)
+for name, path in catalog.lambdas.items():
+    if name in selected:
+        print(path)
+PYCODE
+  while IFS= read -r target; do
+    SELECTED_TARGETS+=("${target}")
+  done < "${targets_file}"
+  if python3 - "${selection_file}" <<'PYCODE'
+import json, sys
+sys.exit(not bool(json.load(open(sys.argv[1]))['scenarios']))
+PYCODE
+  then
+    SCENARIO_CHANGES=1
+  fi
 fi
 
-if [[ ${#SELECTED_TARGETS[@]} -eq 0 ]]; then
+if [[ ${#SELECTED_TARGETS[@]} -eq 0 && ${SCENARIO_CHANGES} -eq 0 ]]; then
   echo "No staged C++ Lambda changes detected; skipping pre-commit checks."
   exit 0
 fi
@@ -188,12 +167,16 @@ fi
 SORTED_TARGETS=()
 while IFS= read -r line; do
   SORTED_TARGETS+=("${line}")
-done < <(printf '%s\n' "${SELECTED_TARGETS[@]-}" | sort)
+done < <(printf '%s\n' "${SELECTED_TARGETS[@]-}" | sed '/^$/d' | sort)
 
 needs_discord_local_tests() {
   local target
 
-  for target in "${SORTED_TARGETS[@]}"; do
+  if [[ ${SCENARIO_CHANGES} -eq 1 ]]; then
+    return 0
+  fi
+
+  for target in ${SORTED_TARGETS[@]+"${SORTED_TARGETS[@]}"}; do
     case "${target#${REPO_ROOT}/}" in
       src/lambdas/*)
         return 0
@@ -207,17 +190,74 @@ needs_discord_local_tests() {
   return 1
 }
 
-for target in "${SORTED_TARGETS[@]}"; do
+docker run --rm --platform "${DOCKER_PLATFORM}" \
+  -v "${REPO_ROOT}:/workspace" "${LAMBDA_BUILDER_IMAGE}" \
+  python3 /workspace/scripts/static/project-checks.py --fixtures
+
+analysis_failed=0
+analyze_target() {
+  local target="$1" rel_target package_name build_key check_key key_path
   rel_target="${target#${REPO_ROOT}/}"
+  package_name="$(package_name_for_target "${target}")"
+  docker run --rm --platform "${DOCKER_PLATFORM}" \
+    -e LAMBDA_PACKAGE_NAME="${package_name}" \
+    -e PACKAGED_LAMBDAS_DIR=/workspace/packaged-lambdas \
+    -v "${REPO_ROOT}:/workspace" \
+    -v "${REPO_ROOT}/scripts/build-lambda-in-docker.sh:/opt/lambda-builder/build-lambda-in-docker.sh:ro" \
+    "${LAMBDA_BUILDER_IMAGE}" \
+    /opt/lambda-builder/build-lambda-in-docker.sh --mode deps "/workspace/${rel_target}"
+  build_key="$(python3 "${REPO_ROOT}/scripts/lib/build-key.py" "${package_name}" "${LAMBDA_ARCH}" checks)"
+  check_key="$(python3 - "${REPO_ROOT}" "${build_key}" <<'PYCODE'
+import hashlib, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+digest = hashlib.sha256(sys.argv[2].encode())
+paths = [root / '.clang-tidy', root / 'scripts/pre-commit-static-checks.sh', root / 'scripts/affected.py']
+paths += [p for p in (root / 'scripts/static').rglob('*') if p.is_file() and '__pycache__' not in p.parts]
+for path in sorted(paths):
+    digest.update(str(path.relative_to(root)).encode() + b'\0')
+    digest.update(hashlib.sha256(path.read_bytes()).digest())
+print(digest.hexdigest())
+PYCODE
+)"
+  key_path="${REPO_ROOT}/packaged-lambdas/analysis/${package_name}.key"
+  if [[ "${ALL}" != 1 && -f "${key_path}" ]] && [[ "$(cat "${key_path}")" == "${check_key}" ]]; then
+    echo "==> Reusing analysis for ${rel_target}"
+    return 0
+  fi
   echo "==> Running pre-commit checks for ${rel_target}"
-  docker run --rm \
+  if docker run --rm \
     --platform "${DOCKER_PLATFORM}" \
     -e LAMBDA_ARCH="${LAMBDA_ARCH}" \
     -e LAMBDA_PACKAGE_NAME="$(package_name_for_target "${target}")" \
     -v "${REPO_ROOT}:/workspace" \
+    -v "${REPO_ROOT}/scripts/build-lambda-in-docker.sh:/opt/lambda-builder/build-lambda-in-docker.sh:ro" \
     "${LAMBDA_BUILDER_IMAGE}" \
-    /opt/lambda-builder/build-lambda-in-docker.sh --mode checks "/workspace/${rel_target}"
+    /opt/lambda-builder/build-lambda-in-docker.sh --mode checks "/workspace/${rel_target}"; then
+    mkdir -p "$(dirname "${key_path}")"
+    printf '%s\n' "${check_key}" > "${key_path}"
+  else
+    rm -f "${key_path}"
+    return 1
+  fi
+}
+
+pids=()
+for target in ${SORTED_TARGETS[@]+"${SORTED_TARGETS[@]}"}; do
+  analyze_target "${target}" &
+  pids+=("$!")
+  if [[ ${#pids[@]} -ge ${CHECK_JOBS} ]]; then
+    wait "${pids[0]}" || analysis_failed=1
+    pids=("${pids[@]:1}")
+  fi
 done
+for pid in ${pids[@]+"${pids[@]}"}; do
+  wait "${pid}" || analysis_failed=1
+done
+
+if [[ ${analysis_failed} -ne 0 ]]; then
+  exit 1
+fi
 
 if needs_discord_local_tests; then
   DISCORD_TEST_TARGETS=(
@@ -229,16 +269,16 @@ if needs_discord_local_tests; then
   )
 
   echo "==> Building packaged Discord Lambdas for local valgrind tests"
-  for target in "${DISCORD_TEST_TARGETS[@]}"; do
+  for target in ${DISCORD_TEST_TARGETS[@]+"${DISCORD_TEST_TARGETS[@]}"}; do
     LAMBDA_ARCH="${LAMBDA_ARCH}" \
     LAMBDA_BUILDER_IMAGE="${LAMBDA_BUILDER_IMAGE}" \
     LAMBDA_SKIP_IMAGE_BUILD=1 \
     "${REPO_ROOT}/scripts/build-lambda.sh" "${target}"
   done
 
-  echo "==> Running existing local Discord tests under valgrind"
+  echo "==> Running framework scenarios under valgrind"
   DISCORD_TEST_PLATFORM="${DOCKER_PLATFORM}" \
   DISCORD_TEST_RUNTIME_IMAGE="${LAMBDA_BUILDER_IMAGE}" \
   DISCORD_TEST_CONTAINER_CMD="/usr/local/bin/aws-lambda-rie valgrind --quiet --leak-check=full --show-leak-kinds=all --error-exitcode=1 /var/runtime/bootstrap" \
-  python3 "${REPO_ROOT}/tests/local/discord/run_local_tests.py"
+  python3 "${REPO_ROOT}/tests/scenarios/run.py" --scenario "root/framework/*"
 fi

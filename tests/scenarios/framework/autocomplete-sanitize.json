@@ -1,0 +1,290 @@
+{
+  "lambda": "discord-autocomplete-handler",
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-autocomplete-scenario-smoke-query/invocations$",
+      "body": {
+        "type": 8,
+        "data": {
+          "choices": [
+            {
+              "name": "",
+              "value": "x"
+            },
+            {
+              "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "value": "x"
+            },
+            {
+              "name": "invalid",
+              "value": null
+            },
+            {
+              "name": "unsafe",
+              "value": 9007199254740992
+            },
+            {
+              "name": "choice-0",
+              "value": 0
+            },
+            {
+              "name": "choice-1",
+              "value": 1
+            },
+            {
+              "name": "choice-2",
+              "value": 2
+            },
+            {
+              "name": "choice-3",
+              "value": 3
+            },
+            {
+              "name": "choice-4",
+              "value": 4
+            },
+            {
+              "name": "choice-5",
+              "value": 5
+            },
+            {
+              "name": "choice-6",
+              "value": 6
+            },
+            {
+              "name": "choice-7",
+              "value": 7
+            },
+            {
+              "name": "choice-8",
+              "value": 8
+            },
+            {
+              "name": "choice-9",
+              "value": 9
+            },
+            {
+              "name": "choice-10",
+              "value": 10
+            },
+            {
+              "name": "choice-11",
+              "value": 11
+            },
+            {
+              "name": "choice-12",
+              "value": 12
+            },
+            {
+              "name": "choice-13",
+              "value": 13
+            },
+            {
+              "name": "choice-14",
+              "value": 14
+            },
+            {
+              "name": "choice-15",
+              "value": 15
+            },
+            {
+              "name": "choice-16",
+              "value": 16
+            },
+            {
+              "name": "choice-17",
+              "value": 17
+            },
+            {
+              "name": "choice-18",
+              "value": 18
+            },
+            {
+              "name": "choice-19",
+              "value": 19
+            },
+            {
+              "name": "choice-20",
+              "value": 20
+            },
+            {
+              "name": "choice-21",
+              "value": 21
+            },
+            {
+              "name": "choice-22",
+              "value": 22
+            },
+            {
+              "name": "choice-23",
+              "value": 23
+            },
+            {
+              "name": "choice-24",
+              "value": 24
+            },
+            {
+              "name": "choice-25",
+              "value": 25
+            },
+            {
+              "name": "choice-26",
+              "value": 26
+            },
+            {
+              "name": "choice-27",
+              "value": 27
+            },
+            {
+              "name": "choice-28",
+              "value": 28
+            },
+            {
+              "name": "choice-29",
+              "value": 29
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "data": {
+          "name": "scenario-smoke",
+          "options": [
+            {
+              "name": "query",
+              "type": 3,
+              "focused": true,
+              "value": "a"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "type": 8,
+          "data": {
+            "choices": [
+              {
+                "name": "choice-0",
+                "value": 0
+              },
+              {
+                "name": "choice-1",
+                "value": 1
+              },
+              {
+                "name": "choice-2",
+                "value": 2
+              },
+              {
+                "name": "choice-3",
+                "value": 3
+              },
+              {
+                "name": "choice-4",
+                "value": 4
+              },
+              {
+                "name": "choice-5",
+                "value": 5
+              },
+              {
+                "name": "choice-6",
+                "value": 6
+              },
+              {
+                "name": "choice-7",
+                "value": 7
+              },
+              {
+                "name": "choice-8",
+                "value": 8
+              },
+              {
+                "name": "choice-9",
+                "value": 9
+              },
+              {
+                "name": "choice-10",
+                "value": 10
+              },
+              {
+                "name": "choice-11",
+                "value": 11
+              },
+              {
+                "name": "choice-12",
+                "value": 12
+              },
+              {
+                "name": "choice-13",
+                "value": 13
+              },
+              {
+                "name": "choice-14",
+                "value": 14
+              },
+              {
+                "name": "choice-15",
+                "value": 15
+              },
+              {
+                "name": "choice-16",
+                "value": 16
+              },
+              {
+                "name": "choice-17",
+                "value": 17
+              },
+              {
+                "name": "choice-18",
+                "value": 18
+              },
+              {
+                "name": "choice-19",
+                "value": 19
+              },
+              {
+                "name": "choice-20",
+                "value": 20
+              },
+              {
+                "name": "choice-21",
+                "value": 21
+              },
+              {
+                "name": "choice-22",
+                "value": 22
+              },
+              {
+                "name": "choice-23",
+                "value": 23
+              },
+              {
+                "name": "choice-24",
+                "value": 24
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "path": "/2015-03-31/functions/discord-autocomplete-scenario-smoke-query/invocations"
+      }
+    ]
+  }
+}

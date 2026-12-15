@@ -1,0 +1,249 @@
+{
+  "lambda": "discord-interactions",
+  "env": {
+    "DISCORD_EPHEMERAL_DEFER_ROUTES": " a , example ping ,, other cmd, Report User ,",
+    "DISCORD_EPHEMERAL_DEFER_MODALS": "feedback"
+  },
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-(application-command|message-component|modal)-handler/invocations$",
+      "status": 202
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":2,\"data\":{\"name\":\"example\",\"options\":[{\"type\":1,\"name\":\"ping\"}]}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":2,\"data\":{\"name\":\"example\"}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":2,\"data\":{\"type\":2,\"name\":\"Report User\"}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":3,\"data\":{\"custom_id\":\"pager:1\"}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":5,\"data\":{\"custom_id\":\"feedback:1\"}}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":5,\"data\":{\"custom_id\":\"other:1\"}}",
+        "isBase64Encoded": false
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "$exact": {
+                "type": 5,
+                "data": {
+                  "flags": 64
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "$exact": {
+                "type": 5
+              }
+            }
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "$exact": {
+                "type": 5,
+                "data": {
+                  "flags": 64
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "$exact": {
+                "type": 6
+              }
+            }
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "$exact": {
+                "type": 5,
+                "data": {
+                  "flags": 64
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "$exact": {
+                "type": 5
+              }
+            }
+          }
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-application-command-handler/invocations",
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "example",
+            "options": [
+              {
+                "type": 1,
+                "name": "ping"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-application-command-handler/invocations",
+        "body": {
+          "type": 2,
+          "data": {
+            "name": "example"
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-application-command-handler/invocations",
+        "body": {
+          "type": 2,
+          "data": {
+            "type": 2,
+            "name": "Report User"
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-message-component-handler/invocations",
+        "body": {
+          "type": 3,
+          "data": {
+            "custom_id": "pager:1"
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-modal-handler/invocations",
+        "body": {
+          "type": 5,
+          "data": {
+            "custom_id": "feedback:1"
+          }
+        }
+      },
+      {
+        "service": "lambda",
+        "method": "POST",
+        "path": "/2015-03-31/functions/discord-modal-handler/invocations",
+        "body": {
+          "type": 5,
+          "data": {
+            "custom_id": "other:1"
+          }
+        }
+      }
+    ]
+  }
+}

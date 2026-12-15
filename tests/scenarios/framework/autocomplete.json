@@ -1,0 +1,63 @@
+{
+  "lambda": "discord-autocomplete-handler",
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-autocomplete-scenario-smoke-query/invocations$",
+      "status": 200,
+      "body": {
+        "type": 8,
+        "data": {
+          "choices": [
+            {
+              "name": "alpha",
+              "value": "a"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "data": {
+          "name": "scenario-smoke",
+          "options": [
+            {
+              "name": "query",
+              "type": 3,
+              "focused": true,
+              "value": "a"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "type": 8,
+          "data": {
+            "choices": [
+              {
+                "name": "alpha",
+                "value": "a"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "path": "/2015-03-31/functions/discord-autocomplete-scenario-smoke-query/invocations"
+      }
+    ]
+  }
+}

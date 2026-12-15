@@ -26,15 +26,45 @@ Each installed module should provide:
   Lambdas.
 - `terraform/` when the module owns AWS infrastructure.
 
-Command/component/modal Lambdas must read `application_id` and `token` from
+By default, command/component/modal Lambdas must read `application_id` and `token` from
 the raw interaction payload and PATCH the original deferred response for all
 success and safe-error cases — see
 [the deferred-ACK / PATCH contract](architecture.md#the-deferred-ack-patch-contract).
+
+## DynamoDB capacity budget
+
+A module manifest may declare its DynamoDB provisioned-capacity budget with
+the optional key:
+
+```json
+"dynamodb": { "read_capacity": 3, "write_capacity": 3 }
+```
+
+Both values must be non-negative integers and represent the module's total
+read and write capacity, including its tables and indexes. The Terraform
+generator sums these budgets across installed modules and the optional root
+idempotency table, and fails generation when either total exceeds the free-tier
+allowance of 25 RCU or 25 WCU per Region. If a module has DynamoDB resources
+but omits this key, generation warns and estimates one unit of each capacity
+per table and global secondary index.
+If a module has no `dynamodb` key but contains `PAY_PER_REQUEST` tables, generation fails. The root idempotency table always counts as 1 RCU and 1 WCU, even when disabled.
+
+See each module's README for its table-level capacity details.
 
 ## Manifest routes
 
 A manifest declares routes per kind: `commands`, `user_commands`,
 `message_commands`, `components`, `modals`, and `autocomplete`.
+
+### Synchronous form routes
+
+`commands` and `components` object routes may set `"respond": "sync"` to open
+forms as the initial response. Other kinds reject this option, and it cannot
+coexist with `ephemeral_defer` (including false). Component keys must be
+prefixes without `:`; sync keys cannot contain commas or edge whitespace.
+Rerun the Terraform generator after changing the option. The worker returns
+its response JSON through the Lambda runtime. See
+[Opening modals](framework-reference.md#opening-modals) for the full contract.
 
 ### Ephemeral deferred ACKs
 
@@ -52,10 +82,10 @@ form that opts the command into an ephemeral deferred ACK:
 
 The plain-string form means `ephemeral_defer: false`. The object form
 requires a non-empty string `"lambda"`; `"ephemeral_defer"` must be a boolean
-and is legal on `commands`, `user_commands`, and `message_commands` routes —
+and is legal on `commands`, `user_commands`, `message_commands`, and `modals` routes —
 validation rejects it on every other route kind. Slash commands opt in by
 their full command path; context menu commands opt in by their raw command
-name. Entries are matched exactly (`account` never matches `account link`).
+name; modal submits match the `custom_id` prefix before the first `:`. Entries are matched exactly (`account` never matches `account link`).
 
 Rerun `scripts/generate-terraform-modules.py` after changing any
 `ephemeral_defer` flag — the opted-in paths are merged into generated
@@ -76,6 +106,10 @@ differs as a supported override (a warning to ensure it is deployed and
 IAM-granted, not an error). Terraform grants the routers
 `lambda:InvokeFunction` on every manifest route target, so an override name
 still resolves at runtime.
+
+Validation also rejects route targets that do not match the valid Lambda
+function name pattern `^[A-Za-z0-9_-]{1,64}$`, and route keys declared by two
+modules within the same route kind.
 
 ### Context menu commands
 

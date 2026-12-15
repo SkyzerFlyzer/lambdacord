@@ -1,0 +1,156 @@
+{
+  "lambda": "discord-application-command-handler",
+  "env": {
+    "DISCORD_API_BASE_URL": "{{mock}}/discord/api/v10/"
+  },
+  "mocks": [
+    {
+      "service": "discord",
+      "method": "PATCH",
+      "path": "^/api/v10/webhooks/.*/secret-token/messages/@original$",
+      "responses": [
+        {
+          "status": 400
+        },
+        {
+          "status": 401
+        },
+        {
+          "status": 403
+        },
+        {
+          "status": 404
+        },
+        {
+          "status": 429
+        },
+        {
+          "status": 500
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "data": {},
+        "application_id": "app0",
+        "token": "secret-token"
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {},
+        "application_id": "app1",
+        "token": "secret-token"
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {},
+        "application_id": "app2",
+        "token": "secret-token"
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {},
+        "application_id": "app3",
+        "token": "secret-token"
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {},
+        "application_id": "app4",
+        "token": "secret-token"
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {},
+        "application_id": "app5",
+        "token": "secret-token"
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "function_error": "Unhandled"
+      },
+      {
+        "function_error": "Unhandled"
+      }
+    ],
+    "requests": [
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/app0/secret-token/messages/@original",
+        "status": 400
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/app1/secret-token/messages/@original",
+        "status": 401
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/app2/secret-token/messages/@original",
+        "status": 403
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/app3/secret-token/messages/@original",
+        "status": 404
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/app4/secret-token/messages/@original",
+        "status": 429
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/app5/secret-token/messages/@original",
+        "status": 500
+      }
+    ],
+    "logs": {
+      "$not": {
+        "$contains": "secret-token"
+      }
+    }
+  }
+}

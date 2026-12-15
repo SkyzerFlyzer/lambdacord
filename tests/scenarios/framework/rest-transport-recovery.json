@@ -1,0 +1,82 @@
+{
+  "lambda": "discord-cmd-test-echo",
+  "mocks": [
+    {
+      "service": "discord",
+      "method": "PATCH",
+      "path": "^/api/v10/webhooks/test-app/test-token/messages/@original$",
+      "responses": [
+        {
+          "fault": "reset_mid_response"
+        },
+        {
+          "status": 200,
+          "body": {}
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "echo"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "echo"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "function_error": "Unhandled",
+        "body": {
+          "errorMessage": "upstream"
+        }
+      },
+      {
+        "body": {
+          "ok": true
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "discord",
+        "method": "PATCH"
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "status": 200
+      }
+    ],
+    "logs": {
+      "$contains": "transport failure"
+    }
+  }
+}

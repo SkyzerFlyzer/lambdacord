@@ -1,9 +1,4 @@
-"""Fixtures for the Python unit test layer.
-
-Fake module trees are built inside pytest tmp dirs. The real repository's
-``modules/`` directory (absent in framework-only checkouts) is never read or
-written by these tests.
-"""
+"""Provide isolated fixtures for repository tooling tests."""
 
 import json
 import sys
@@ -19,24 +14,13 @@ if str(SCRIPTS_LIB) not in sys.path:
 
 @pytest.fixture
 def repo_root(tmp_path):
-    """A fake repository root. No modules/ directory exists until a test adds one."""
+    """Create an empty temporary repository root."""
     return tmp_path
 
 
 @pytest.fixture
 def make_module(repo_root):
-    """Factory creating a fake installed module under ``<repo_root>/modules/<dir_name>``.
-
-    - ``manifest`` is written as ``module.manifest.json`` (dict serialized to
-      JSON, or a raw string written verbatim for malformed-JSON cases).
-    - ``commands`` / ``errors``, when given, are written to the relative path the
-      manifest declares (falling back to conventional filenames).
-    - ``lambda_mains`` is an iterable of module-relative Lambda folders that get
-      a stub ``main.cpp``.
-    - ``extra_files`` is an iterable of ``(relative_path, content)`` pairs.
-
-    Returns the module directory path.
-    """
+    """Create a temporary module with its requested files."""
 
     def _make_module(
         dir_name,

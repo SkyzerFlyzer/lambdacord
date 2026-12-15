@@ -1,0 +1,172 @@
+{
+  "lambda": "discord-cmd-test-echo",
+  "mocks": [
+    {
+      "service": "discord",
+      "method": "PATCH",
+      "path": "^/api/v10/webhooks/test-app/test-token/messages/@original$",
+      "responses": [
+        {
+          "status": 429,
+          "headers": {
+            "Retry-After": "0"
+          },
+          "body": "invalid"
+        },
+        {
+          "status": 200,
+          "body": {}
+        },
+        {
+          "status": 429,
+          "body": "invalid"
+        },
+        {
+          "status": 200,
+          "body": {}
+        },
+        {
+          "status": 429,
+          "body": {
+            "retry_after": 1e+50
+          }
+        },
+        {
+          "status": 429,
+          "body": {
+            "retry_after": "malformed"
+          }
+        },
+        {
+          "status": 200,
+          "body": {}
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "echo"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "echo"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "echo"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "echo"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "function_error": "Unhandled"
+      },
+      {
+        "body": {
+          "ok": true
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "status": 429
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "status": 200
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "status": 429
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "status": 200
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "status": 429
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "status": 429
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "status": 200
+      }
+    ]
+  }
+}
