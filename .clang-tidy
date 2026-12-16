@@ -1,0 +1,3 @@
+Checks: '-*,clang-diagnostic-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,clang-analyzer-unix.*,bugprone-unchecked-optional-access,bugprone-use-after-move,bugprone-dangling-handle,bugprone-stringview-nullptr,bugprone-string-constructor'
+WarningsAsErrors: '*'
+HeaderFilterRegex: '^/workspace/(src|modules|tests)/'

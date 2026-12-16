@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -9,8 +10,11 @@ REPO_ROOT = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR / "lib"))
 
 from discord_modules import (  # noqa: E402
+    ModuleError,
     discover_modules,
+    context_menu_route_suffix,
     ephemeral_defer_routes,
+    sync_response_routes,
     validate_module_manifests,
 )
 
@@ -78,16 +82,9 @@ def generated_header():
     )
 
 
-def ephemeral_defer_csv(all_modules):
-    """Comma-separated DISCORD_EPHEMERAL_DEFER_ROUTES value across all modules.
-
-    Merged (sorted, deduplicated) via
-    :func:`discord_modules.ephemeral_defer_routes` over every installed module
-    — not just the ones that ship Terraform. Guard against command paths that
-    would break the hand-emitted HCL string literal; manifest validation keeps
-    real command paths well clear of these characters.
-    """
-    paths = ephemeral_defer_routes([module["manifest"] for module in all_modules])
+def ephemeral_defer_csv(all_modules, kinds=("commands", "user_commands", "message_commands")):
+    """Merge ephemeral-defer command routes across all selected modules."""
+    paths = ephemeral_defer_routes([module["manifest"] for module in all_modules], kinds)
     for path in paths:
         if any(ch in path for ch in ('"', "\\", "\n")) or "${" in path or "%{" in path:
             raise SystemExit(
@@ -97,9 +94,117 @@ def ephemeral_defer_csv(all_modules):
     return ",".join(paths)
 
 
-def generate(repo_root: Path):
-    validate_module_manifests(repo_root)
-    all_modules = discover_modules(repo_root)
+def sync_response_csv(all_modules):
+    paths = sync_response_routes([module["manifest"] for module in all_modules])
+    for path in paths:
+        if (any(ch in path for ch in ('"', "\\", "\n", "\r", ","))
+                or "${" in path or "%{" in path):
+            raise SystemExit(f"sync response route {path!r} cannot be emitted into generated Terraform")
+    return ",".join(paths)
+
+
+ROUTE_KINDS = {
+    "commands": ("discord_command_route_overrides", "DISCORD_COMMAND_ROUTES", "discord-cmd-"),
+    "user_commands": ("discord_user_command_route_overrides", "DISCORD_USER_COMMAND_ROUTES", "discord-usercmd-"),
+    "message_commands": ("discord_message_command_route_overrides", "DISCORD_MESSAGE_COMMAND_ROUTES", "discord-msgcmd-"),
+    "components": ("discord_component_route_overrides", "DISCORD_COMPONENT_ROUTES", "discord-component-"),
+}
+ENV_VALUE_LIMIT = 3500
+
+
+def route_overrides(modules):
+    """Return only routes whose targets differ from the router's derivation."""
+    result = {kind: {} for kind in ROUTE_KINDS}
+    for module in modules:
+        for kind, (_, _, prefix) in ROUTE_KINDS.items():
+            for route, value in module["manifest"].get("routes", {}).get(kind, {}).items():
+                target = value["lambda"] if isinstance(value, dict) else value
+                if kind in ("user_commands", "message_commands"):
+                    suffix = context_menu_route_suffix(route)
+                elif kind == "commands":
+                    suffix = route.replace(" ", "-")
+                else:
+                    suffix = route
+                if target != prefix + suffix:
+                    result[kind][route] = target
+    return result
+
+
+def terraform_json(value):
+    """Match Terraform jsonencode's compact UTF-8 and HTML escaping."""
+    encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    for char, escape in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026"),
+                         ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
+        encoded = encoded.replace(char, escape)
+    return encoded
+
+
+def generated_env_values(modules):
+    overrides = route_overrides(modules)
+    values = {"discord-interactions": {}, "discord-application-command-handler": {},
+              "discord-message-component-handler": {}}
+    csv = ephemeral_defer_csv(modules)
+    if csv:
+        values["discord-interactions"]["DISCORD_EPHEMERAL_DEFER_ROUTES"] = csv
+    modal_csv = ephemeral_defer_csv(modules, ("modals",))
+    if modal_csv:
+        values["discord-interactions"]["DISCORD_EPHEMERAL_DEFER_MODALS"] = modal_csv
+    sync_csv = sync_response_csv(modules)
+    if sync_csv:
+        values["discord-interactions"]["DISCORD_SYNC_RESPONSE_ROUTES"] = sync_csv
+    for kind, (_, env, _) in ROUTE_KINDS.items():
+        if overrides[kind]:
+            router = "discord-message-component-handler" if kind == "components" else "discord-application-command-handler"
+            values[router][env] = terraform_json(overrides[kind])
+    return values
+
+
+def validate_generated_env_size(modules):
+    values = generated_env_values(modules)
+    for router, env in values.items():
+        size = sum(len(value.encode("utf-8")) for value in env.values())
+        if size > ENV_VALUE_LIMIT:
+            raise SystemExit(f"{router} generated environment values total {size} bytes; limit is {ENV_VALUE_LIMIT} bytes")
+    return values
+
+
+def hcl_string(value):
+    return json.dumps(value, ensure_ascii=False).replace("${", "$${").replace("%{", "%%{")
+
+
+def check_dynamodb_budget(modules):
+    rows = [("root (opt-in)", 1, 1)]
+    for module in modules:
+        manifest = module["manifest"]
+        budget = manifest.get("dynamodb")
+        if budget is None:
+            directory = module["dir"] / (manifest.get("terraform") or "terraform")
+            source = "\n".join(p.read_text() for p in directory.glob("*.tf"))
+            tables = len(re.findall(r'resource\s+"aws_dynamodb_table"', source))
+            if tables:
+                count = tables + len(re.findall(r'\bglobal_secondary_index\s*\{', source))
+                print(f"warning: {manifest['name']} has no DynamoDB budget; assuming {count}/{count}", file=sys.stderr)
+                if "PAY_PER_REQUEST" in source:
+                    raise SystemExit(f"{manifest['name']}: PAY_PER_REQUEST requires provisioned capacity")
+                budget = {"read_capacity": count, "write_capacity": count}
+        if budget is not None:
+            rows.append((manifest["name"], budget["read_capacity"], budget["write_capacity"]))
+    read = sum(row[1] for row in rows)
+    write = sum(row[2] for row in rows)
+    print("DynamoDB budget (RCU / WCU):", file=sys.stderr)
+    for name, r, w in rows:
+        print(f"  {name}: {r} / {w}", file=sys.stderr)
+    print(f"  Total: {read} / {write} (limit 25 / 25)", file=sys.stderr)
+    if read > 25 or write > 25:
+        raise SystemExit("DynamoDB capacity budget exceeded")
+
+
+def generate(repo_root: Path, module_paths=None):
+    validate_module_manifests(repo_root, module_paths)
+    all_modules = discover_modules(repo_root, module_paths)
+    check_dynamodb_budget(all_modules)
+    validate_generated_env_size(all_modules)
+    overrides = route_overrides(all_modules)
     modules = [
         module
         for module in all_modules
@@ -115,7 +220,7 @@ def generate(repo_root: Path):
 
     manifest_paths = [
         f'    jsondecode(file("${{path.module}}/../../{module["manifest_path"].relative_to(repo_root)}"))'
-        for module in modules
+        for module in all_modules
     ]
 
     locals_body = ["locals {", "  module_manifests = ["]
@@ -130,9 +235,19 @@ def generate(repo_root: Path):
             "  # DISCORD_EPHEMERAL_DEFER_ROUTES env var; empty means no command",
             "  # opts in and the env var is omitted.",
             f'  discord_ephemeral_defer_routes = "{ephemeral_defer_csv(all_modules)}"',
-            "}",
+            "",
+            f'  discord_ephemeral_defer_modal_routes = "{ephemeral_defer_csv(all_modules, ("modals",))}"',
+            "",
+            "  # Initial synchronous responses for form-opening command/component routes.",
+            f'  discord_sync_response_routes = "{sync_response_csv(all_modules)}"',
         ]
     )
+    for kind, (local, _, _) in ROUTE_KINDS.items():
+        locals_body.append(f"  {local} = {{")
+        for route, target in sorted(overrides[kind].items()):
+            locals_body.append(f"    {hcl_string(route)} = {hcl_string(target)}")
+        locals_body.append("  }")
+    locals_body.append("}")
 
     for module in modules:
         manifest = module["manifest"]
@@ -214,7 +329,7 @@ def generate(repo_root: Path):
     }
 
 
-def main():
+def _main(argv=None):
     parser = argparse.ArgumentParser(
         description="Generate root Terraform module wiring from modules/*/module.manifest.json."
     )
@@ -223,9 +338,21 @@ def main():
         action="store_true",
         help="Fail if generated Terraform files are out of date.",
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--module-path",
+        action="append",
+        dest="module_paths",
+        metavar="PATH",
+        help=(
+            "Include only this module directory (or module.manifest.json). "
+            "Pass multiple times to select multiple modules."
+        ),
+    )
+    parser.add_argument("--repo-root", type=Path, default=REPO_ROOT)
+    args = parser.parse_args(argv)
+    repo_root = args.repo_root.resolve()
 
-    files = generate(REPO_ROOT)
+    files = generate(repo_root, args.module_paths)
     changed = []
     for path, content in files.items():
         if path.exists() and path.read_text(encoding="utf-8") == content:
@@ -236,15 +363,28 @@ def main():
 
     if args.check and changed:
         for path in changed:
-            print(f"out of date: {path.relative_to(REPO_ROOT)}", file=sys.stderr)
+            print(f"out of date: {path.relative_to(repo_root)}", file=sys.stderr)
         return 1
 
     if changed:
         for path in changed:
-            print(f"generated {path.relative_to(REPO_ROOT)}")
+            print(f"generated {path.relative_to(repo_root)}")
     else:
         print("Terraform module wiring is up to date.")
     return 0
+
+
+def main(argv=None):
+    try:
+        return _main(argv)
+    except (ModuleError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    except SystemExit as exc:
+        if isinstance(exc.code, int):
+            return exc.code
+        print(f"ERROR: {exc.code}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

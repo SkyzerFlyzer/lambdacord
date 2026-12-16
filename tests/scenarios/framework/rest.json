@@ -1,0 +1,108 @@
+{
+  "lambda": "discord-cmd-test-echo",
+  "mocks": [
+    {
+      "service": "discord",
+      "method": "PATCH",
+      "path": "^/api/v10/webhooks/test-app/test-token/messages/@original$",
+      "responses": [
+        {
+          "status": 429,
+          "body": {
+            "retry_after": 0.05
+          }
+        },
+        {
+          "status": 200,
+          "body": {}
+        },
+        {
+          "status": 429,
+          "body": {
+            "retry_after": 0.05
+          }
+        },
+        {
+          "status": 200,
+          "body": {}
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "echo"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "echo"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/test-app/test-token/messages/@original",
+        "status": 429
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/test-app/test-token/messages/@original",
+        "status": 200
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/test-app/test-token/messages/@original",
+        "status": 429
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/test-app/test-token/messages/@original",
+        "status": 200
+      }
+    ]
+  }
+}

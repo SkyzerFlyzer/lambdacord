@@ -76,7 +76,7 @@ bug we chose to delete rather than debug.
 ## 8. Modules own their world
 
 The framework knows how to verify, route, respond, retry, and dedup. It does
-not know what a "nitrado" is. Commands, storage models, external APIs, error
+not know what any module is for. Commands, storage models, external APIs, error
 copy, and module Terraform live in `modules/<name>/`, documented in that
 module's own docs, deployed from that module's own repo. The root stays
 generic so modules can stay sovereign.
@@ -85,9 +85,7 @@ generic so modules can stay sovereign.
 
 Every build runs inside the same Amazon Linux 2023 container that mirrors
 the Lambda runtime — no "works on my machine", no local toolchain
-requirement. Correctness is proven in layers, fastest first: pure-logic C++
-and Python unit tests in seconds, then the full RIE integration harness
-against a mock control plane when the change warrants it. A test you can run
+requirement. Correctness is proven in layers, fastest first: scenarios through Lambda mains, plus Python lint and CLI checks. A test you can run
 in seconds is a test that actually gets run.
 
 ## 10. Docs are part of the contract

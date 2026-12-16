@@ -1,27 +1,5 @@
 #!/usr/bin/env python3
-"""Scaffolding generator for module Lambda skeletons (T4.3).
-
-``create-discord-bot``-style DX: generate a correctly named
-command/component/modal/autocomplete Lambda inside a module, wire its
-``module.manifest.json`` route, append a schema stub to
-``discord.commands.json`` (command kind only), and print a next-step checklist.
-
-The generated ``main.cpp`` already follows every AGENTS.md/CLAUDE.md rule:
-value-initialize with ``{}``, read ``application_id``/``token`` via
-``discord_interactions::metadata`` (``discord_interactions/interaction.hpp``),
-PATCH the deferred response via ``discord_interactions::patch_original_response``
-on both the success and safe-error paths, raise ``MODULE_ERROR`` for expected
-failures, log internals to stderr only, and never leak ``ex.what()`` into
-user-facing copy. Autocomplete sits on the sync path and instead returns the
-``{type:8}`` choice payload via ``discord_interactions::autocomplete_response``.
-
-Usage:
-    python3 scripts/new-lambda.py --module <name> --kind command|component|modal|autocomplete \\
-        --path "group sub" [--option <name>] [--dry-run] [--modules-root <dir>]
-
-Manifest parsing is reused from ``scripts/lib/discord_modules.py`` (AD-6); this
-script never duplicates it.
-"""
+"""Generate module Lambda skeletons and their manifest routes."""
 
 import argparse
 import json
@@ -84,13 +62,7 @@ def _find_or_create_option(options, name, otype):
 
 
 def ensure_schema_path(commands, path_tokens):
-    """Insert a schema stub for ``path_tokens`` into ``commands`` (mutates it).
-
-    Nesting matches the application-command handler's path derivation:
-    1 token -> top CHAT_INPUT command; 2 tokens -> command + subcommand (type 1);
-    3 tokens -> command + group (type 2) + subcommand (type 1). Existing nodes
-    are reused so re-running for a sibling path does not duplicate parents.
-    """
+    """Insert a schema stub while reusing existing parent nodes."""
     top = None
     for entry in commands:
         # Only reuse CHAT_INPUT entries (type absent or 1): Discord allows a
@@ -135,10 +107,7 @@ _WORKER_TEMPLATE = r'''#include <aws/lambda-runtime/runtime.h>
 #include "discord_interactions/interaction.hpp"
 #include "discord_interactions/response.hpp"
 
-// __FN__ — async worker for the "__ROUTE__" __KINDWORD__.
-// The gateway has already sent a deferred ACK; this Lambda's return value is
-// NOT user-visible. Deliver output by PATCHing @original. Return {"ok":true}
-// only after the PATCH succeeds.
+// The deferred response must be patched because the runtime return is not user-visible.
 
 namespace {
 
@@ -148,20 +117,16 @@ using discord_interactions::json;
 // handled), false when the message never reached Discord (missing ids, or the
 // PATCH itself failed).
 bool patch_friendly_error(const std::string& application_id, const std::string& token) {
-    // Safe-error path: friendly, retryable copy. Never include internal detail
-    // (exception messages, upstream bodies, SDK/JSON errors) in user-facing text.
+    // Never expose internal error details to users.
     if (application_id.empty() || token.empty()) {
         return false;
     }
     try {
         discord_interactions::patch_original_response(
             application_id, token,
-            // NOTE: visibility of this @original edit follows the deferred
-            // ACK the gateway already sent — Discord ignores flags on webhook
-            // edits. To make this command's replies ephemeral, set
-            // "ephemeral_defer": true on its manifest route (AGENTS.md).
-            json{{"content",
-                  "Something went wrong handling that. Please try again."}});
+            // Configure ephemeral_defer on the route because the acknowledgment fixes response visibility.
+            json{{"content", ""}, {"embeds", json::array({{{"description",
+                  "Something went wrong handling that. Please try again."}}})}});
         return true;
     } catch (const std::exception& patch_error) {
         std::fprintf(stderr, "__FN__ failed to PATCH error response: %s\n", patch_error.what());
@@ -181,38 +146,22 @@ aws::lambda_runtime::invocation_response handler(
         application_id = meta.application_id;
         token = meta.token;
 
-        // TODO(__MODULE__): implement the "__ROUTE__" __KINDWORD__ here.
-        // Validate user-controlled options at the boundary and raise a mapped
-        // error for expected failures, e.g.:
-        //   throw MODULE_ERROR("bad_input",
-        //                      discord_interactions::ErrorCategory::validation,
-        //                      "internal reason for logs only");
-        // Visibility follows the deferred ACK (Discord ignores flags on
-        // webhook edits); opt the route into "ephemeral_defer": true in the
-        // module manifest if this command's replies must be ephemeral.
-        json message = json{{"content", "TODO: reply from __FN__."}};
+        // TODO(__MODULE__): Implement "__ROUTE__" and use MODULE_ERROR for expected failures.
+        json message = json{{"content", ""}, {"embeds", json::array({{{"description", "TODO: reply from __FN__."}}})}};
 
         // Success path: PATCH @original, then acknowledge the runtime.
         discord_interactions::patch_original_response(application_id, token, message);
         return aws::lambda_runtime::invocation_response::success(
             R"({"ok":true})", "application/json");
     } catch (const discord_interactions::ModuleError& error) {
-        // Branch on error.category before treating a caught error as
-        // deterministic. Only the deterministic categories (validation, auth)
-        // are permanent, user-visible failures. The transient categories
-        // (upstream, storage, configuration, rate_limited, internal) include
-        // blips like patch_original_response throwing ErrorCategory::upstream on
-        // a 429/5xx — those MUST fail so AWS async retry re-runs instead of
-        // burning the interaction on a permanent "Something went wrong".
+        // Transient errors such as upstream failures must fail so AWS can retry.
         std::fprintf(stderr, "__FN__ ModuleError code=%s category=%s: %s\n", error.code.c_str(), discord_interactions::error_category_name(error.category), error.what());
         const bool deterministic =
             error.category == discord_interactions::ErrorCategory::validation ||
             error.category == discord_interactions::ErrorCategory::auth;
         if (deterministic) {
             if (patch_friendly_error(application_id, token)) {
-                // The user has their mapped, friendly response — the interaction
-                // is handled. Return success so AWS async retry does not re-run
-                // an already-user-visible, deterministic failure (AD-9 spirit).
+                // Return success after the error reply to avoid a duplicate response.
                 return aws::lambda_runtime::invocation_response::success(
                     R"({"ok":true})", "application/json");
             }
@@ -253,10 +202,7 @@ _AUTOCOMPLETE_TEMPLATE = r'''#include <aws/lambda-runtime/runtime.h>
 #include "discord_interactions/errors.hpp"
 #include "discord_interactions/interaction.hpp"
 
-// __FN__ — sync autocomplete worker for option "__OPTION__" on "__PATH__".
-// This sits on the synchronous interaction path: it must NOT sleep and must NOT
-// PATCH. It returns the {type:8, data:{choices:[...]}} payload directly, which
-// the autocomplete handler forwards verbatim to Discord.
+// Autocomplete must return directly because it uses a synchronous interaction path.
 
 namespace {
 
@@ -334,7 +280,7 @@ def render_main_cpp(kind, name, module, route_key, path_tokens, option):
 
 
 def build_plan(module_dir, kind, path_tokens, option):
-    """Compute every action; validate inputs. Raises ModuleError on bad input."""
+    """Compute actions after validating inputs."""
     route_kind, subdir, _ = KIND_SPEC[kind]
     name, route_key = derive(kind, path_tokens, option)
     lambda_rel = f"lambdas/{subdir}/{name}"
@@ -489,9 +435,7 @@ def run(args):
         raise ModuleError("--path may have at most 3 space-separated parts "
                           "(group -> subcommand is the deepest legal chain)")
     if args.kind == "command":
-        # Fail fast on uppercase ASCII: Discord command names must be lowercase,
-        # and the derived Lambda name is case-sensitive. Catch it here instead of
-        # at the later --validate-only step.
+        # Reject uppercase because Discord requires lowercase command names.
         for token in path_tokens:
             if any("A" <= ch <= "Z" for ch in token):
                 raise ModuleError(

@@ -1,29 +1,10 @@
 #pragma once
 
-// Components V2 message layout builders (Discord message flag 1 << 15):
-// container / section / text-display and the surrounding layout primitives —
-// parity with discord.js's ContainerBuilder / TextDisplayBuilder /
-// SectionBuilder. Per Discord's component reference this surface is stable and
-// documented (component types 9-14, 17); it is not experimental.
-//
-// IMPORTANT: A Components V2 message cannot carry `content` or `embeds` — the
-// whole message body is expressed through components. `components_v2_message`
-// therefore owns the entire payload shape ({flags, components}) so callers
-// cannot accidentally mix `content`/`embeds` into a CV2 message. Interactive
-// components from components.hpp (buttons, selects, and action rows) remain
-// legal children inside containers and sections, so those factories compose
-// directly here.
-//
-// Header-only, standard library plus nlohmann/json and the framework's
-// limits.hpp / errors.hpp only (AD-2/AD-7). Consumed identically by unit tests
-// and Lambdas.
-//
-// Component type codes emitted here follow Discord's reference:
-//   section 9, text display 10, thumbnail 11, media gallery 12,
-//   file 13, separator 14, container 17.
+// Components V2 messages cannot carry content or embeds.
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -38,14 +19,6 @@ using json = nlohmann::json;
 // The message flag that marks a payload as Components V2 (IS_COMPONENTS_V2).
 inline constexpr int message_flag_components_v2 = 1 << 15;
 
-// A text display block (component type 10). Content is clamped through
-// safe_truncate to limits::text_display_content (4000).
-//
-// NOTE: this 4000-character clamp is PER-COMPONENT and deliberately
-// conservative. Discord's combined-per-message text budget across all text
-// displays is not currently documented in the component reference, so it is
-// deliberately NOT enforced here — very text-heavy multi-display messages may
-// still be rejected by Discord's API.
 inline json text_display(const std::string& content) {
     json result = json::object();
     result["type"] = 10;
@@ -53,27 +26,6 @@ inline json text_display(const std::string& content) {
     return result;
 }
 
-// A thumbnail accessory (component type 11). `description` and `spoiler` are
-// emitted only when non-default.
-inline json thumbnail_component(const std::string& media_url,
-                                const std::string& description = "",
-                                bool spoiler = false) {
-    json result = json::object();
-    result["type"] = 11;
-    result["media"] = json::object();
-    result["media"]["url"] = media_url;
-    if (!description.empty()) {
-        result["description"] = description;
-    }
-    if (spoiler) {
-        result["spoiler"] = true;
-    }
-    return result;
-}
-
-// A section (component type 9): one to three text displays with an accessory
-// (a thumbnail or a button from components.hpp). Throws
-// ModuleError(category=validation) on zero or more than three text displays.
 inline json section(const json& text_displays, const json& accessory) {
     const std::size_t count = text_displays.is_array() ? text_displays.size() : 0;
     if (count < 1 || count > 3) {
@@ -99,45 +51,6 @@ inline json section(const json& text_displays, const json& accessory) {
     return result;
 }
 
-// A media gallery (component type 12) of 1 to 10 items, each an object of the
-// form {media:{url}, description?, spoiler?}. Throws
-// ModuleError(category=validation) outside that range.
-inline json media_gallery(const json& items) {
-    const std::size_t count = items.is_array() ? items.size() : 0;
-    if (count < 1 || count > 10) {
-        throw MODULE_ERROR("invalid_media_gallery", ErrorCategory::validation,
-                           "media gallery requires 1 to 10 items, got " +
-                               std::to_string(count));
-    }
-    for (const auto& item : items) {
-        const bool shaped = item.is_object() && item.contains("media") &&
-                            item["media"].is_object() &&
-                            item["media"].value("url", std::string{}) != "";
-        if (!shaped) {
-            throw MODULE_ERROR("invalid_media_gallery_item", ErrorCategory::validation,
-                               "media gallery items must be objects with media.url");
-        }
-    }
-    json result = json::object();
-    result["type"] = 12;
-    result["items"] = items;
-    return result;
-}
-
-// A file component (component type 13). `spoiler` is emitted only when true.
-inline json file_component(const std::string& attachment_url, bool spoiler = false) {
-    json result = json::object();
-    result["type"] = 13;
-    result["file"] = json::object();
-    result["file"]["url"] = attachment_url;
-    if (spoiler) {
-        result["spoiler"] = true;
-    }
-    return result;
-}
-
-// A separator (component type 14). `spacing` must be 1 (small) or 2 (large);
-// any other value throws ModuleError(category=validation).
 inline json separator(bool divider = true, int spacing = 1) {
     if (spacing != 1 && spacing != 2) {
         throw MODULE_ERROR("invalid_separator", ErrorCategory::validation,
@@ -151,8 +64,6 @@ inline json separator(bool divider = true, int spacing = 1) {
     return result;
 }
 
-// A container (component type 17) wrapping a component array. `accent_color`
-// is emitted only when set; `spoiler` only when true.
 inline json container(const json& components,
                       std::optional<uint32_t> accent_color = std::nullopt,
                       bool spoiler = false) {
@@ -170,10 +81,7 @@ inline json container(const json& components,
 
 namespace detail {
 
-// Recursive component count: every node counts as one, plus every child under
-// its `components` array and its `accessory` (sections). This mirrors the way
-// Discord counts components toward the per-message limit — a container and its
-// children, and a section's text displays and accessory, all count.
+// Count every descendant because Discord applies the limit recursively.
 inline std::size_t count_components_v2(const json& node) {
     std::size_t total = 1;
     if (node.is_object()) {
@@ -191,14 +99,94 @@ inline std::size_t count_components_v2(const json& node) {
     return total;
 }
 
+// Count UTF-8 code points without splitting continuation bytes.
+inline std::size_t text_display_chars(const json& node) {
+    if (node.is_array()) {
+        std::size_t count{};
+        for (const auto& child : node) count += text_display_chars(child);
+        return count;
+    }
+    if (!node.is_object()) return 0;
+    std::size_t count{};
+    if (node.value("type", 0) == 10 && node.contains("content") && node.at("content").is_string()) {
+        const auto text = node.at("content").get<std::string>();
+        for (const unsigned char c : text) if ((c & 0xC0) != 0x80) ++count;
+    }
+    for (auto it = node.begin(); it != node.end(); ++it) {
+        if (it.value().is_array() || it.value().is_object()) count += text_display_chars(it.value());
+    }
+    return count;
+}
+
+inline void trim_text_displays(json& node, std::size_t& excess, bool remove_nodes = false) {
+    if (excess == 0) return;
+    if (node.is_array()) {
+        if (remove_nodes) {
+            for (std::size_t i = 0; i < node.size() && excess > 0;) {
+                auto& child = node[i];
+                const std::size_t chars = text_display_chars(child);
+                const int type = child.is_object() ? child.value("type", 0) : 0;
+                if ((type == 9 || type == 17) && chars > 0 && chars <= excess) {
+                    excess -= chars;
+                    node.erase(i);
+                } else {
+                    ++i;
+                }
+            }
+        }
+        for (std::size_t i = node.size(); i > 0 && excess > 0; --i) {
+            auto& child = node[i - 1];
+            if (remove_nodes && child.is_object() && child.value("type", 0) == 10 &&
+                child.contains("content") && child["content"].is_string() &&
+                text_display_chars(child) == 1) {
+                node.erase(i - 1);
+                --excess;
+            } else {
+                trim_text_displays(child, excess, remove_nodes);
+                if (remove_nodes && child.is_object() &&
+                    (child.value("type", 0) == 9 || child.value("type", 0) == 17) &&
+                    child.contains("components") && child["components"].is_array() && child["components"].empty())
+                    node.erase(i - 1);
+            }
+        }
+    } else if (node.is_object()) {
+        for (auto it = node.rbegin(); it != node.rend(); ++it) {
+            if (it.value().is_array() || it.value().is_object()) trim_text_displays(it.value(), excess, remove_nodes);
+        }
+        if (excess == 0 || node.value("type", 0) != 10 || !node.contains("content") || !node["content"].is_string()) return;
+        const std::string original = node["content"].get<std::string>();
+        std::size_t count{};
+        for (const unsigned char c : original) if ((c & 0xC0) != 0x80) ++count;
+        if (count == 0) return;
+        const std::size_t remove = std::min(excess, count - 1);
+        const std::size_t target = count - remove;
+        if (remove > 0) {
+            std::size_t pos{};
+            std::size_t kept{};
+            while (pos < original.size() && kept < target - 1) {
+                ++pos;
+                while (pos < original.size() && (static_cast<unsigned char>(original[pos]) & 0xC0) == 0x80) ++pos;
+                ++kept;
+            }
+            node["content"] = original.substr(0, pos) + "\xE2\x80\xA6";
+        }
+        excess -= remove;
+    }
+}
+
 }  // namespace detail
 
-// Assembles a top-level Components V2 message: {flags, components}. A CV2
-// message never carries `content` or `embeds` (see header comment). Validates
-// the recursive component count (containers and their children, sections and
-// their text displays/accessory all count) against
-// limits::components_per_message; throws ModuleError(code="too_many_components_v2",
-// category=validation) when exceeded.
+inline json fit_components_v2_text(json components, std::size_t budget = 4000) {
+    const std::size_t total = detail::text_display_chars(components);
+    if (total > budget) {
+        std::size_t excess = total - budget;
+        detail::trim_text_displays(components, excess);
+        if (excess > 0) detail::trim_text_displays(components, excess, true);
+    }
+    return components;
+}
+
+// Components V2 messages cannot carry content or embeds.
 inline json components_v2_message(const json& components) {
     if (!components.is_array() || components.empty()) {
         throw MODULE_ERROR("invalid_components_v2", ErrorCategory::validation,
@@ -216,7 +204,7 @@ inline json components_v2_message(const json& components) {
     }
     json result = json::object();
     result["flags"] = message_flag_components_v2;
-    result["components"] = components;
+    result["components"] = fit_components_v2_text(components);
     return result;
 }
 

@@ -20,36 +20,6 @@ struct InteractionMetadata {
     std::string user_id{};
 };
 
-inline std::string header_value(const json& headers, const std::string& key) {
-    if (!headers.is_object()) {
-        return "";
-    }
-
-    const auto exact = headers.find(key);
-    if (exact != headers.end() && exact->is_string()) {
-        return exact->get<std::string>();
-    }
-
-    std::string lowered_key = key;
-    std::transform(lowered_key.begin(), lowered_key.end(), lowered_key.begin(),
-                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-
-    for (auto it = headers.begin(); it != headers.end(); ++it) {
-        if (!it.value().is_string()) {
-            continue;
-        }
-
-        std::string candidate = it.key();
-        std::transform(candidate.begin(), candidate.end(), candidate.begin(),
-                       [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-        if (candidate == lowered_key) {
-            return it.value().get<std::string>();
-        }
-    }
-
-    return "";
-}
-
 inline std::string interaction_user_id(const json& interaction) {
     const std::string member_user_id = interaction.value("member", json::object())
                                            .value("user", json::object())
@@ -104,10 +74,7 @@ inline std::string application_command_path(const json& interaction) {
 // Discord application command types (interaction `data.type`).
 enum class ApplicationCommandKind { chat_input = 1, user = 2, message = 3 };
 
-// Classify an application command interaction by `data.type`. Absent, 1, or
-// anything unrecognized (non-integer, unknown number) means CHAT_INPUT so the
-// existing slash-command path stays the default; 2 -> user context menu,
-// 3 -> message context menu.
+// Default to slash commands when command type metadata is absent or unrecognised.
 inline ApplicationCommandKind application_command_kind(const json& interaction) {
     const json data = interaction.value("data", json::object());
     if (!data.is_object()) {
@@ -129,10 +96,7 @@ inline ApplicationCommandKind application_command_kind(const json& interaction) 
     }
 }
 
-// Derive the route suffix for a context menu command name: every space becomes
-// '-' and ASCII letters are lowercased byte-wise ("Report User" ->
-// "report-user"). Multi-byte UTF-8 sequences pass through untouched (no
-// Unicode case folding) so non-ASCII names stay stable.
+// Lowercase only ASCII bytes so multibyte names remain unchanged.
 inline std::string context_menu_route_suffix(const std::string& name) {
     std::string suffix{};
     suffix.reserve(name.size());
@@ -162,11 +126,7 @@ inline std::string component_prefix(const std::string& custom_id) {
     return prefix;
 }
 
-// True when `command_path` appears as an entry in the comma-separated
-// allowlist `csv` (the generated DISCORD_EPHEMERAL_DEFER_ROUTES format).
-// Entries are whitespace-trimmed at the edges and matched exactly against the
-// full command path — "account" never matches an "account link" entry. An
-// empty csv (unset env var) or an empty command path matches nothing.
+// Match complete CSV entries to avoid matching command path prefixes.
 inline bool route_in_csv_allowlist(const std::string& command_path, const std::string& csv) {
     if (command_path.empty() || csv.empty()) {
         return false;

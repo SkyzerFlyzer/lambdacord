@@ -1,0 +1,6 @@
+{
+  "lambda": "discord-interactions",
+  "scaffold": true,
+  "steps": [{"event": {"type": 1}}],
+  "expect": {}
+}

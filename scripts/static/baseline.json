@@ -1,0 +1,17 @@
+[
+  {
+    "file": "src/include/discord_interactions/autocomplete.hpp",
+    "check": "useStlAlgorithm",
+    "count": 3
+  },
+  {
+    "file": "src/include/discord_interactions/components_v2.hpp",
+    "check": "useStlAlgorithm",
+    "count": 6
+  },
+  {
+    "file": "src/include/discord_interactions/custom_id.hpp",
+    "check": "unreadVariable",
+    "count": 1
+  }
+]

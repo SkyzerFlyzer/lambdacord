@@ -1,0 +1,75 @@
+{
+  "lambda": "discord-application-command-handler",
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-cmd-unknown/invocations$",
+      "status": 404,
+      "headers": {
+        "x-amzn-ErrorType": "ResourceNotFoundException"
+      },
+      "body": {
+        "__type": "ResourceNotFoundException",
+        "message": "Function not found"
+      },
+      "delay_ms": 1800
+    },
+    {
+      "service": "discord",
+      "method": "PATCH",
+      "path": "^/api/v10/webhooks/app/token/messages/@original$",
+      "status": 503
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "data": {}
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "data": {
+          "name": "unknown"
+        },
+        "application_id": "app",
+        "token": "token"
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "function_error": "Unhandled",
+        "body": {
+          "errorMessage": {
+            "$contains": "router reply failed"
+          }
+        }
+      }
+    ],
+    "requests": [
+      {
+        "service": "lambda",
+        "path": "/2015-03-31/functions/discord-cmd-unknown/invocations"
+      },
+      {
+        "service": "discord",
+        "method": "PATCH",
+        "path": "/api/v10/webhooks/app/token/messages/@original",
+        "status": 503
+      }
+    ]
+  },
+  "env": {
+    "AWS_LAMBDA_FUNCTION_TIMEOUT": "3"
+  }
+}

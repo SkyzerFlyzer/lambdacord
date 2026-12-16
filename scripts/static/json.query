@@ -1,0 +1,3 @@
+set output diag
+match cxxOperatorCallExpr(hasOverloadedOperatorName("[]"), callee(cxxMethodDecl(isConst(), ofClass(classTemplateSpecializationDecl(hasName("::nlohmann::basic_json"))))), hasArgument(1, unless(anyOf(hasType(isInteger()), hasType(hasCanonicalType(recordType(hasDeclaration(classTemplateSpecializationDecl(hasName("::nlohmann::json_pointer")))))))))).bind("hazard")
+match cxxMemberCallExpr(callee(cxxMethodDecl(hasName("operator[]"), isConst(), ofClass(classTemplateSpecializationDecl(hasName("::nlohmann::basic_json"))))), hasArgument(0, unless(anyOf(hasType(isInteger()), hasType(hasCanonicalType(recordType(hasDeclaration(classTemplateSpecializationDecl(hasName("::nlohmann::json_pointer")))))))))).bind("hazard")

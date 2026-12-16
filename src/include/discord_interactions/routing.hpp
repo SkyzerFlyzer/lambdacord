@@ -1,5 +1,6 @@
 #pragma once
 
+#include <discord_interactions/interaction.hpp>
 #include <nlohmann/json.hpp>
 
 #include <stdexcept>
@@ -9,45 +10,61 @@ namespace discord_interactions {
 
 using json = nlohmann::json;
 
-struct ModuleRoute {
-    std::string module{};
-    std::string route{};
-    std::string function_name{};
-    std::string error_mapper_function_name{};
-};
+inline bool modal_ephemeral_requested(const std::string& csv, const json& interaction) {
+    try {
+        if (!interaction.is_object() || interaction.value("type", 0) != 5) return false;
+        return route_in_csv_allowlist(component_prefix(interaction.at("data").at("custom_id").get<std::string>()), csv);
+    } catch (const json::exception&) {
+        return false;
+    } catch (const std::runtime_error&) {
+        return false;
+    }
+}
 
-// Accepts both manifest route value forms (T3.2):
-//   "route": "discord-cmd-x"                                  (plain string)
-//   "route": {"lambda": "discord-cmd-x", "ephemeral_defer": true}   (object)
-// The object form requires a non-empty string "lambda" key; anything else
-// (missing route, wrong type, object without "lambda") throws.
-inline ModuleRoute route_from_manifest_entry(const json& manifest,
-                                             const std::string& kind,
-                                             const std::string& route) {
-    const json& routes = manifest.at("routes").at(kind);
-    const auto match = routes.find(route);
-
-    std::string function_name{};
-    if (match != routes.end()) {
-        if (match->is_string()) {
-            function_name = match->get<std::string>();
-        } else if (match->is_object()) {
-            const auto lambda = match->find("lambda");
-            if (lambda != match->end() && lambda->is_string()) {
-                function_name = lambda->get<std::string>();
-            }
+inline bool sync_route_listed(const std::string& csv, const json& interaction) {
+    try {
+        if (!interaction.is_object() || !interaction.contains("type") ||
+            !interaction.at("type").is_number_integer() ||
+            !interaction.contains("data") || !interaction.at("data").is_object()) {
+            return false;
         }
+        std::string key{};
+        if (interaction.at("type") == 2) {
+            const auto& data = interaction.at("data");
+            if (data.contains("type") && data.at("type") != 1) return false;
+            key = "commands:" + application_command_path(interaction);
+        } else if (interaction.at("type") == 3) {
+            key = "components:" + component_prefix(interaction.at("data").at("custom_id").get<std::string>());
+        } else {
+            return false;
+        }
+        return route_in_csv_allowlist(key, csv);
+    } catch (const json::exception&) {
+        return false;
+    } catch (const std::runtime_error&) {
+        return false;
     }
-    if (function_name.empty()) {
-        throw std::runtime_error("module route not found: " + route);
-    }
+}
 
-    return {
-        manifest.value("name", ""),
-        route,
-        function_name,
-        manifest.value("error_mapper", json::object()).value("lambda", ""),
-    };
+inline bool valid_sync_response(int interaction_type, const json& response) {
+    if (!response.is_object() || !response.contains("type") ||
+        !response.at("type").is_number_integer() || !response.contains("data") ||
+        !response.at("data").is_object()) return false;
+    const auto& type = response.at("type");
+    return (interaction_type == 2 && (type == 4 || type == 9)) ||
+           (interaction_type == 3 && (type == 4 || type == 7 || type == 9));
+}
+
+inline bool sync_response_requested(const json& interaction) {
+    return interaction.is_object() && interaction.contains("__lambdacord_sync") &&
+           interaction.at("__lambdacord_sync") == true;
+}
+
+inline json sync_unavailable_response() {
+    return {{"type", 4}, {"data", {{"flags", 64}, {"embeds", json::array({
+        {{"title", "Unavailable"}, {"description", "That couldn't open right now. Try again."},
+         {"color", 15548997}}
+    })}}}};
 }
 
 }  // namespace discord_interactions

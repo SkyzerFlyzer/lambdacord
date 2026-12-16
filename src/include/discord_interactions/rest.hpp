@@ -1,34 +1,6 @@
 #pragma once
 
-// Rate-limit-aware Discord REST core for the webhook-token surface (T2.1).
-//
-// Executes HTTP requests via curl with 429/5xx retry, the equivalent of
-// discord.js's REST manager for the slice of the API this framework uses. The
-// pure retry/parse logic (RestRetryPolicy, parse_retry_after, backoff_ms,
-// join_url, retry_policy_for_deadline) lives in rest_policy.hpp so unit tests
-// cover it without curl/AWS include paths; this header owns the network side.
-//
-// AD-8 — sleeping is billed Lambda wall-clock time. Retrying with a sleep is
-// acceptable on async workers, whose alternative is a failed invoke and a full
-// re-execution via AWS's async retry. It is FORBIDDEN on sync interaction
-// paths (ingress, autocomplete): pass no_retry there. Async workers should
-// derive their policy from the invocation deadline with
-// retry_policy_for_deadline(request.deadline) so a sleep never outlives the
-// function timeout.
-//
-// max_total_wait_ms is a genuine TIME budget, not just a sleep budget: each
-// attempt's transport wall time (bounded per attempt by max_attempt_ms via
-// CURLOPT_TIMEOUT_MS) is charged against it alongside retry sleeps, so
-// attempts and sleeps draw from one pool. The first attempt always runs; a
-// retry that no longer fits throws instead. Total wall time is therefore
-// bounded by roughly max_attempt_ms (first attempt) + max_total_wait_ms —
-// RestRetryPolicy{3, 8000} can no longer stack 3×10s transports on top of 8s
-// of sleeps and blow past a 30s worker timeout into the duplicate execution
-// AD-8 forbids.
-//
-// Base URL: discord_request takes a full URL — env overrides
-// (DISCORD_API_BASE_URL / DISCORD_API_VERSION) enter only through the URL the
-// caller passes, normally built with webhook_url()/discord_api_base_url().
+// Bound retry sleeps and transport time by the invocation deadline.
 
 #include <nlohmann/json.hpp>
 
@@ -85,6 +57,40 @@ inline std::string webhook_url(const std::string& application_id, const std::str
 
 namespace rest_detail {
 
+static_assert(CURLE_OK == curl_code_ok, "CURLE_OK must match the reuse policy");
+
+// Avoid destruction because global curl cleanup may run before process exit.
+struct ReusableCurlHandle {
+    CURL* handle = nullptr;
+};
+
+inline ReusableCurlHandle& reusable_curl_handle() {
+    static ReusableCurlHandle owner{};
+    return owner;
+}
+
+inline CURL* acquire_reusable_curl_handle() {
+    auto& owner = reusable_curl_handle();
+    if (owner.handle == nullptr) {
+        owner.handle = curl_easy_init();
+        if (owner.handle == nullptr) {
+            throw MODULE_ERROR("discord_api_error", ErrorCategory::upstream,
+                               "curl_easy_init failed");
+        }
+    } else {
+        curl_easy_reset(owner.handle);
+    }
+    return owner.handle;
+}
+
+inline void discard_reusable_curl_handle() {
+    auto& owner = reusable_curl_handle();
+    if (owner.handle != nullptr) {
+        curl_easy_cleanup(owner.handle);
+        owner.handle = nullptr;
+    }
+}
+
 // curl header callback: collects response headers into a json object keyed by
 // header name (as sent), values trimmed of surrounding whitespace/CRLF.
 // parse_retry_after does its own case-insensitive lookup.
@@ -117,19 +123,12 @@ struct AttemptResult {
     json headers = json::object();
 };
 
-// One curl round trip, capped at max_attempt_ms of transport time (AD-8).
-// Throws ModuleError(upstream) on transport failure.
 inline AttemptResult perform_once(const std::string& method, const std::string& url,
                                   const std::string& request_body, bool has_body,
                                   long max_attempt_ms) {
-    using curl_handle = std::unique_ptr<CURL, decltype(&curl_easy_cleanup)>;
     using curl_header_list = std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)>;
 
-    curl_handle curl(curl_easy_init(), &curl_easy_cleanup);
-    if (!curl) {
-        throw MODULE_ERROR("discord_api_error", ErrorCategory::upstream,
-                           "curl_easy_init failed");
-    }
+    CURL* curl = acquire_reusable_curl_handle();
 
     curl_slist* raw_headers =
         curl_slist_append(nullptr, "User-Agent: DiscordBot (lambdacord, 1.0)");
@@ -150,64 +149,47 @@ inline AttemptResult perform_once(const std::string& method, const std::string& 
 
     AttemptResult result{};
 
-    curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl.get(), CURLOPT_CUSTOMREQUEST, method.c_str());
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, method.c_str());
     if (has_body) {
-        curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, request_body.c_str());
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, request_body.c_str());
     }
-    curl_easy_setopt(curl.get(), CURLOPT_HTTPHEADER, headers.get());
-    curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_callback);
-    curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &result.body);
-    curl_easy_setopt(curl.get(), CURLOPT_HEADERFUNCTION, header_callback);
-    curl_easy_setopt(curl.get(), CURLOPT_HEADERDATA, &result.headers);
-    // AD-8: the policy's per-attempt transport ceiling, not a fixed 10s — so a
-    // deadline-derived policy can shrink a single attempt below the remaining
-    // invocation time. Connect phase stays at 5s but never above the ceiling.
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers.get());
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_callback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &result.body);
+    curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, header_callback);
+    curl_easy_setopt(curl, CURLOPT_HEADERDATA, &result.headers);
+    // Bound each transport attempt by the remaining invocation budget.
     const long attempt_timeout_ms = max_attempt_ms > 0 ? max_attempt_ms : 1000;
     const long connect_timeout_ms =
         attempt_timeout_ms < 5000 ? attempt_timeout_ms : 5000;
-    curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT_MS, attempt_timeout_ms);
-    curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS, connect_timeout_ms);
-    curl_easy_setopt(curl.get(), CURLOPT_CAINFO, "/etc/pki/tls/certs/ca-bundle.crt");
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, attempt_timeout_ms);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, connect_timeout_ms);
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/pki/tls/certs/ca-bundle.crt");
 
-    const CURLcode res = curl_easy_perform(curl.get());
+    const CURLcode res = curl_easy_perform(curl);
+    long status = 0;
+    CURLcode info = CURLE_OK;
+    if (res == CURLE_OK) {
+        info = curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+    }
+    const CURLcode code = res != CURLE_OK ? res : info;
+    if (!keep_curl_handle_after_attempt(static_cast<int>(code), status)) {
+        discard_reusable_curl_handle();
+    }
     if (res != CURLE_OK) {
         throw MODULE_ERROR("discord_api_error", ErrorCategory::upstream,
                            std::string("Discord ") + method +
                                " transport failure: " + curl_easy_strerror(res));
     }
 
-    curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &result.status);
+    result.status = status;
     return result;
 }
 
 }  // namespace rest_detail
 
-// Executes `method url` with retries per `policy` under AD-8 time-budget
-// semantics — max_total_wait_ms is one pool that BOTH retry sleeps and each
-// attempt's transport wall time (measured with steady_clock) draw from, and
-// every attempt's transport is capped at policy.max_attempt_ms
-// (CURLOPT_TIMEOUT_MS), so total wall time is bounded by roughly
-// max_attempt_ms (the always-run first attempt) + max_total_wait_ms:
-//   - 2xx returns RestResponse{status, body}.
-//   - 429 sleeps parse_retry_after(...) and retries; 5xx retries with
-//     backoff_ms(attempt). A retry (sleep or next attempt) that no longer
-//     fits in the remaining budget is NOT taken — throws instead. The first
-//     attempt always runs regardless of budget.
-//   - Every other status — 1xx/3xx and non-429 4xx — is deterministic, not
-//     transient (is_retryable_status, rest_policy.hpp): throws immediately,
-//     status in safe_context.
-//   - After attempt/budget exhaustion throws
-//     ModuleError(code="discord_api_error", category=upstream).
-// Sends User-Agent: DiscordBot (lambdacord, 1.0) on every request and
-// Content-Type: application/json when body is non-null. Takes a full URL —
-// callers build it (webhook_url / discord_api_base_url), which is where the
-// DISCORD_API_BASE_URL env override applies.
-// Response bodies/curl details go into internal_message/debug_context only —
-// never surface them to Discord users (CLAUDE.md error-copy rule). URLs are
-// stored token-redacted (redact_webhook_token): the token segment of a
-// webhook URL is a live credential for the interaction's 15-minute lifetime
-// and must never land in error contexts or logs.
+// Redact webhook tokens from errors because interaction tokens are live credentials.
 inline RestResponse discord_request(const std::string& method, const std::string& url,
                                     const json& body = json(),
                                     const RestRetryPolicy& policy = {}) {
@@ -217,16 +199,13 @@ inline RestResponse discord_request(const std::string& method, const std::string
     long remaining_budget_ms = policy.max_total_wait_ms > 0 ? policy.max_total_wait_ms : 0;
 
     long last_status = 0;
-    // First attempt gets the policy's full transport ceiling; retries shrink
-    // to the remaining budget (see the retry gate below) so sleeps and retry
-    // transports together can never exceed max_total_wait_ms (AD-8).
+    // Charge retry transports and sleeps against the same budget.
     long attempt_ceiling_ms = policy.max_attempt_ms;
     for (int attempt = 0; attempt < max_attempts; ++attempt) {
         const auto attempt_start = std::chrono::steady_clock::now();
         const rest_detail::AttemptResult result = rest_detail::perform_once(
             method, url, request_body, has_body, attempt_ceiling_ms);
-        // AD-8: transport wall time and retry sleeps draw from one pool —
-        // charge this attempt's elapsed time against the remaining budget.
+        // Charge transport time against the retry budget.
         const long attempt_elapsed_ms = static_cast<long>(
             std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now() - attempt_start)
@@ -246,7 +225,7 @@ inline RestResponse discord_request(const std::string& method, const std::string
 
         if (!is_retryable_status(result.status)) {
             throw ModuleError::make(
-                "discord_api_error", ErrorCategory::upstream,
+                "discord_api_error", error_category_for_http_status(result.status),
                 "Discord " + method + " failed with HTTP " + std::to_string(result.status),
                 __FILE__, __LINE__, __func__,
                 json{{"status", result.status}},
@@ -260,11 +239,7 @@ inline RestResponse discord_request(const std::string& method, const std::string
                                      ? parse_retry_after(result.status, result.headers,
                                                          result.body)
                                      : backoff_ms(attempt);
-            // AD-8: a retry is taken only when the sleep AND a minimally
-            // useful next attempt (min_retry_attempt_ms) both fit the
-            // remaining budget, and the retry's transport ceiling shrinks to
-            // the budget left after the sleep — a sleep can never consume the
-            // pool and still admit a full-ceiling attempt past the deadline.
+            // Reserve time for another attempt before sleeping.
             if (wait_ms + min_retry_attempt_ms <= remaining_budget_ms) {
                 std::cerr << "discord_request: HTTP " << result.status << " on " << method
                           << ", retrying in " << wait_ms << "ms (attempt " << (attempt + 1)
@@ -281,7 +256,7 @@ inline RestResponse discord_request(const std::string& method, const std::string
     }
 
     throw ModuleError::make(
-        "discord_api_error", ErrorCategory::upstream,
+        "discord_api_error", error_category_for_http_status(last_status),
         "Discord " + method + " failed with HTTP " + std::to_string(last_status) +
             " after retries were exhausted",
         __FILE__, __LINE__, __func__,

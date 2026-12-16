@@ -1,0 +1,49 @@
+{
+  "lambda": "discord-message-component-handler",
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-component-retry/invocations$",
+      "status": 503,
+      "body": {
+        "__type": "ServiceException",
+        "message": "unavailable"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 3,
+        "application_id": "app-retry",
+        "token": "tok-retry",
+        "data": {
+          "custom_id": "retry:1"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "errorMessage": {
+            "$contains": "worker invocation failed"
+          }
+        }
+      }
+    ],
+    "requests": {
+      "matching": [
+        {
+          "match": {
+            "service": "discord"
+          },
+          "count": 0
+        }
+      ]
+    }
+  }
+}

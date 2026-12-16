@@ -2,6 +2,11 @@ aws_region          = "us-east-1"
 discord_public_key  = "replace-with-your-discord-public-key"
 lambda_architecture = "arm64"
 
+# Optional email for the monthly billing alert; leave empty to disable it.
+billing_alert_email = ""
+
 tags = {
   Environment = "dev"
 }
+
+# Installed modules add their own variables; see each module's terraform.tfvars.example.

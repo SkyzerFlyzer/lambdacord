@@ -1,25 +1,12 @@
 #pragma once
 
-// Autocomplete response helpers for Discord APPLICATION_COMMAND_AUTOCOMPLETE
-// interactions (type 4), the equivalent of discord.js's
-// AutocompleteInteraction.respond().
-//
-// Discord accepts at most 25 autocomplete choices, each with a name <= 100
-// characters. These helpers build individual {name, value} choice objects,
-// assemble a safe {type:8, data:{choices:[...]}} response (capping at 25 and
-// truncating names via limits::choice_name), filter a choice list against the
-// user's partial input (case-insensitive, prefix matches before substring
-// matches, stable within each class), and read the focused option's name/value
-// out of the interaction — walking nested subcommand/group option lists.
-//
-// Header-only (AD-2), namespace discord_interactions. Depends only on
-// nlohmann/json, limits.hpp, and json_access.hpp — no AWS SDK, libsodium, or
-// curl.
 
+#include <cstdint>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cstdint>
+#include <cmath>
 #include <optional>
 #include <string>
 
@@ -30,14 +17,19 @@ namespace discord_interactions {
 
 using json = nlohmann::json;
 
+inline bool valid_autocomplete_worker_response(const std::string& function_error,
+                                               const json& response) {
+    return function_error.empty() && response.is_object() &&
+           response.contains("type") && response.at("type").is_number_integer() &&
+           response.at("type") == 8;
+}
+
 // Discord application command option types used for autocomplete descent.
 namespace autocomplete_detail {
 inline constexpr int sub_command = 1;
 inline constexpr int sub_command_group = 2;
 
-// ASCII-lowercase copy for case-insensitive comparison. Autocomplete queries
-// are short user input; a byte-wise lowercase is sufficient for the common
-// ASCII case and never throws on multibyte input (bytes >= 0x80 are unchanged).
+// Byte-wise lowercase preserves multibyte input while handling common ASCII queries.
 inline std::string to_lower_ascii(const std::string& s) {
     std::string out{};
     out.reserve(s.size());
@@ -52,12 +44,7 @@ inline std::string to_lower_ascii(const std::string& s) {
     return out;
 }
 
-// Recursively search an option array for the option carrying "focused": true,
-// descending through subcommand (1) and subcommand group (2) option lists.
-// Returns a pointer to the focused option object, or nullptr when none is found.
-// All field reads go through get_if (json_access.hpp) so a wrong-typed
-// "focused" (e.g. the integer 1) or "type" (e.g. the string "1") is skipped
-// instead of throwing — this walker is genuinely non-throwing on untrusted JSON.
+// Typed access avoids exceptions on malformed interaction data.
 inline const json* find_focused(const json& options) {
     if (!options.is_array()) {
         return nullptr;
@@ -97,29 +84,12 @@ inline const json* focused_option(const json& interaction) {
 
 }  // namespace autocomplete_detail
 
-// Choice builders. The name is stored verbatim here; autocomplete_response is
-// responsible for truncating names to limits::choice_name so a raw choice can
-// be inspected exactly in tests and callers.
+// Keep raw choice names available before response truncation.
 inline json choice(const std::string& name, const std::string& value) {
     return json{{"name", name}, {"value", value}};
 }
 
-inline json choice(const std::string& name, int64_t value) {
-    return json{{"name", name}, {"value", value}};
-}
-
-inline json choice(const std::string& name, double value) {
-    return json{{"name", name}, {"value", value}};
-}
-
-// Wraps a choices array into an autocomplete response: keeps only the first
-// limits::autocomplete_choices (25) entries, truncates each choice name to
-// limits::choice_name (100) via safe_truncate, and clamps each string choice
-// VALUE to Discord's 100-byte value limit. String values are machine-facing
-// identifiers echoed back verbatim on selection, so they are clamped WITHOUT an
-// ellipsis (via limits.hpp's clamp_utf8) — an appended "…" would corrupt the
-// identifier. The 100-byte value cap equals limits::choice_name. Non-string
-// (int/double) values are left untouched. Returns {type:8, data:{choices:[...]}}.
+// Clamp machine-facing values without an ellipsis because Discord echoes them verbatim.
 inline json autocomplete_response(const json& choices) {
     json out = json::array();
     if (choices.is_array()) {
@@ -144,10 +114,39 @@ inline json autocomplete_response(const json& choices) {
     return json{{"type", 8}, {"data", {{"choices", std::move(out)}}}};
 }
 
-// Case-insensitive filter over a {name, value} array. Prefix matches on the
-// choice name are returned first, then substring matches; order within each
-// class is stable (input order preserved). An empty query returns the input
-// unchanged.
+inline json empty_autocomplete_response() {
+    return autocomplete_response(json::array());
+}
+
+inline json sanitize_autocomplete_response(const json& response) {
+    json choices = json::array();
+    if (!response.is_object() || !response.contains("data") || !response.at("data").is_object())
+        return empty_autocomplete_response();
+    const auto& data = response.at("data");
+    if (!data.contains("choices") || !data.at("choices").is_array())
+        return empty_autocomplete_response();
+    for (const auto& entry : data.at("choices")) {
+        if (!entry.is_object() || !entry.contains("name") || !entry.at("name").is_string() || !entry.contains("value")) continue;
+        const auto codepoints = [](const std::string& text) {
+            std::size_t count{};
+            for (const unsigned char c : text) if ((c & 0xC0) != 0x80) ++count;
+            return count;
+        };
+        const auto name_length = codepoints(entry.at("name").get_ref<const std::string&>());
+        if (name_length == 0 || name_length > 100) continue;
+        const auto& value = entry.at("value");
+        constexpr std::int64_t max_integer = 9007199254740991LL;
+        const bool integer_valid = value.is_number_unsigned()
+            ? value.get<std::uint64_t>() <= static_cast<std::uint64_t>(max_integer)
+            : value.is_number_integer() && value.get<std::int64_t>() >= -max_integer && value.get<std::int64_t>() <= max_integer;
+        const bool valid = (value.is_string() && codepoints(value.get_ref<const std::string&>()) <= 100) ||
+            integer_valid || (value.is_number_float() && std::isfinite(value.get<double>()) && std::fabs(value.get<double>()) <= 9007199254740991.0);
+        if (valid) choices.push_back(json{{"name", entry.at("name")}, {"value", value}});
+        if (choices.size() == limits::autocomplete_choices) break;
+    }
+    return json{{"type", 8}, {"data", {{"choices", std::move(choices)}}}};
+}
+
 inline json filter_choices(const json& choices, const std::string& query) {
     if (!choices.is_array()) {
         return json::array();
@@ -184,19 +183,6 @@ inline json filter_choices(const json& choices, const std::string& query) {
     return out;
 }
 
-// Name of the focused option, or nullopt when none is focused.
-inline std::optional<std::string> focused_option_name(const json& interaction) {
-    const json* option = autocomplete_detail::focused_option(interaction);
-    if (option == nullptr || !option->contains("name") ||
-        !option->at("name").is_string()) {
-        return std::nullopt;
-    }
-    return option->at("name").get<std::string>();
-}
-
-// Value of the focused option as a string. Discord usually sends the partial
-// input as a string; when the option is numeric the JSON value is stringified.
-// Returns nullopt when nothing is focused or the value is absent.
 inline std::optional<std::string> focused_option_value(const json& interaction) {
     const json* option = autocomplete_detail::focused_option(interaction);
     if (option == nullptr || !option->contains("value")) {
@@ -206,11 +192,11 @@ inline std::optional<std::string> focused_option_value(const json& interaction) 
     if (value.is_string()) {
         return value.get<std::string>();
     }
-    if (value.is_number_integer()) {
-        return std::to_string(value.get<int64_t>());
-    }
     if (value.is_number_unsigned()) {
         return std::to_string(value.get<uint64_t>());
+    }
+    if (value.is_number_integer()) {
+        return std::to_string(value.get<int64_t>());
     }
     if (value.is_number_float()) {
         return json(value).dump();

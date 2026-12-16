@@ -42,17 +42,24 @@ The generic Discord flow is split into gateway/router Lambdas under
 | `src/lambdas/discord-modal-handler` | `discord-modal-handler.zip` | Routes modal submits through the merged module modal route map. |
 | `src/lambdas/discord-autocomplete-handler` | `discord-autocomplete-handler.zip` | Routes autocomplete interactions (synchronously) through the merged module autocomplete route map. |
 
+Ingress verifies Discord's Ed25519 signature and rejects signed requests whose
+`X-Signature-Timestamp` is more than 300 seconds from the current epoch time.
+This freshness check is skipped only when `DISCORD_SKIP_SIGNATURE_VERIFY=1`,
+the same local-testing override that skips signature verification.
+
 ## Interaction routing
 
 ```text
 Discord HTTP POST
   └─► discord-interactions          (verify sig, dispatch by type)
         ├─ type 1 (PING)            → respond {type:1} inline
-        ├─ type 2 (APPLICATION_CMD) → async ► discord-application-command-handler
+        ├─ listed type 2/3 sync route → router (RequestResponse) → worker (RequestResponse)
+        │                                └─ initial type 4/9 (commands), 4/7/9 (components)
+        ├─ other type 2 (APPLICATION_CMD) → async ► discord-application-command-handler
         │                                         ├─ data.type 1/absent (slash)   ─► discord-cmd-<path>
         │                                         ├─ data.type 2 (user ctx menu)  ─► discord-usercmd-<name>
         │                                         └─ data.type 3 (msg ctx menu)   ─► discord-msgcmd-<name>
-        ├─ type 3 (MESSAGE_COMP)    → async ► discord-message-component-handler
+        ├─ other type 3 (MESSAGE_COMP)    → async ► discord-message-component-handler
         │                                         └─► discord-component-<prefix>
         ├─ type 4 (AUTOCOMPLETE)    → sync  ► discord-autocomplete-handler
         │                                         └─► discord-autocomplete-<path>-<option>
@@ -68,7 +75,7 @@ route maps (see [Modules](modules.md#route-map-overrides)).
 
 ## The deferred-ACK / PATCH contract
 
-The framework invokes downstream command/component/modal worker Lambdas
+By default, the framework invokes downstream command/component/modal worker Lambdas
 **asynchronously**, after the ingress has already sent Discord a deferred
 acknowledgement. Because of that, a worker Lambda's `invocation_response` is
 only runtime bookkeeping — Discord never sees it.
@@ -88,8 +95,34 @@ Worker Lambdas are expected to:
 3. Log internal failures and return a Lambda failure only for runtime
    observability (which also lets AWS async retry re-run transient failures).
 
-Do not return a Discord interaction response payload (`{"type": 4, ...}`)
+On the async path, do not return a Discord interaction response payload (`{"type": 4, ...}`)
 from a worker Lambda and expect Discord to render it.
+
+## Synchronous response routes
+
+A `commands` or `components` object route may set `"respond": "sync"` to
+open a form as the initial interaction response. Other route kinds reject it;
+it cannot coexist with `ephemeral_defer`, even when that flag is false.
+Rerun `scripts/generate-terraform-modules.py` after changing the option. The
+merged full command paths and component prefixes, each marked with its kind
+(`commands:form open`, `components:form`), become
+`DISCORD_SYNC_RESPONSE_ROUTES` on ingress (omitted when empty).
+
+Ingress adds `"__lambdacord_sync": true` and invokes the existing router,
+which resolves the usual route target and invokes the worker synchronously.
+A sync worker returns its response JSON directly through the Lambda runtime;
+it must not PATCH a deferred response. Commands allow initial response types
+4 and 9; components allow 4, 7, and 9. A modal submit still follows the
+normal deferred async path.
+
+Both hops use separate warm clients with no retries: ingress uses a 300 ms
+connect timeout and 2000 ms request timeout; routers use 300 ms and 1700 ms.
+A timeout, Lambda function error, unknown route, or invalid response returns
+the fixed initial type-4 ephemeral **Unavailable** embed. There is no deferral,
+PATCH, or async fallback. Workers should only construct forms, without slow
+external calls or side effects; a timed-out worker may continue executing.
+
+Sync routes hold 3 of the account's 10 concurrent executions for up to 2 s; use them only to open forms.
 
 ## Ephemeral deferred ACKs
 
@@ -100,7 +133,9 @@ installed module's opt-ins into the ingress Lambda's
 `DISCORD_EPHEMERAL_DEFER_ROUTES` env var through the generated Terraform —
 the ingress only parses the env var and never reads manifests at runtime.
 Opted-in type-2 interactions get `{"type":5,"data":{"flags":64}}` instead of
-the plain `{"type":5}`; component and modal ACKs are unchanged. See
+the plain `{"type":5}`. Modal routes can opt in separately; their prefixes
+are generated into `DISCORD_EPHEMERAL_DEFER_MODALS` and matched before the first
+colon. Component ACKs are unchanged. See
 [Modules](modules.md#ephemeral-deferred-acks) for the manifest form.
 
 Ephemerality is fixed by the ACK: Discord ignores `flags` on webhook message
@@ -114,14 +149,19 @@ When a router resolves a worker Lambda name that does not exist, the AWS SDK
 hanging on "thinking…" / "application did not respond", the routers reply
 cleanly:
 
-- The three **async** routers (application-command, message-component, modal)
-  PATCH `@original` with a shared friendly message (never containing internal
-  error text), log the real SDK error to stderr, then still return a failed
-  invocation for observability. The reply is posted with the visibility of
-  the original deferred ACK.
+- The three **async** routers log the SDK error and send fixed, user-safe
+  embeds for unknown routes and invalid payloads when metadata is readable.
+  Commands and modals PATCH `@original` with the deferred ACK's visibility;
+  components send an ephemeral followup without editing the clicked message.
+  Missing metadata succeeds without a reply. Invalid Lambda names also receive the unknown-route reply. Each reply makes one deadline-bounded attempt;
+  validation and auth reply failures succeed, and transient failures retry.
 - The **sync** autocomplete router does not PATCH (it is on Discord's
   3-second budget); it returns an empty result
   `{"type":8,"data":{"choices":[]}}` so Discord simply shows no suggestions.
+
+The autocomplete router also returns empty choices when a worker reports a
+function error or returns malformed JSON or a payload without integer type 8.
+Worker error payloads are logged instead of forwarded to Discord.
 
 Every other invoke failure keeps the default behavior: log plus a generic
 Lambda failure.

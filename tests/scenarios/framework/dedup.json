@@ -1,0 +1,241 @@
+{
+  "lambda": "discord-cmd-test-dedup",
+  "env": {
+    "DISCORD_IDEMPOTENCY_TABLE": "scenario-discord-idempotency"
+  },
+  "mocks": [
+    {
+      "service": "dynamodb",
+      "method": "POST",
+      "path": "^/(GetItem|PutItem)$",
+      "proxy": true
+    },
+    {
+      "service": "discord",
+      "method": "PATCH",
+      "path": "^/api/v10/webhooks/test-app/test-token/messages/@original$",
+      "status": 200,
+      "body": {}
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "type": 2,
+        "id": "dup",
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "dedup"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "id": "dup",
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "dedup"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "id": "crash",
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "dedup"
+            }
+          ]
+        },
+        "test_fail_before_patch": true
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "id": "crash",
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "dedup"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "id": "distinct1",
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "dedup"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "type": 2,
+        "id": "distinct2",
+        "application_id": "test-app",
+        "token": "test-token",
+        "data": {
+          "name": "test",
+          "options": [
+            {
+              "type": 1,
+              "name": "dedup"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "$exact": {
+            "ok": true
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "skipped": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "errorMessage": {
+            "$contains": "simulated crash"
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "$exact": {
+            "ok": true
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ],
+    "requests": {
+      "matching": [
+        {
+          "match": {
+            "service": "discord",
+            "method": "PATCH",
+            "path": "/api/v10/webhooks/test-app/test-token/messages/@original"
+          },
+          "count": 4
+        }
+      ]
+    },
+    "dynamodb": {
+      "scenario-discord-idempotency": [
+        {
+          "interaction_id": {
+            "S": "dup"
+          },
+          "expires_at": {
+            "N": {
+              "$integer_between": [
+                "{{now+3600}}",
+                "{{now+3630}}"
+              ]
+            }
+          }
+        },
+        {
+          "interaction_id": {
+            "S": "crash"
+          },
+          "expires_at": {
+            "N": {
+              "$integer_between": [
+                "{{now+3600}}",
+                "{{now+3630}}"
+              ]
+            }
+          }
+        },
+        {
+          "interaction_id": {
+            "S": "distinct1"
+          },
+          "expires_at": {
+            "N": {
+              "$integer_between": [
+                "{{now+3600}}",
+                "{{now+3630}}"
+              ]
+            }
+          }
+        },
+        {
+          "interaction_id": {
+            "S": "distinct2"
+          },
+          "expires_at": {
+            "N": {
+              "$integer_between": [
+                "{{now+3600}}",
+                "{{now+3630}}"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

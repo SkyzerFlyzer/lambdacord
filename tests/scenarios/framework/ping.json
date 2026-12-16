@@ -1,0 +1,28 @@
+{
+  "lambda": "discord-interactions",
+  "steps": [
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":1}",
+        "isBase64Encoded": false
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": "{\"type\":1}"
+        }
+      }
+    ],
+    "requests": []
+  }
+}

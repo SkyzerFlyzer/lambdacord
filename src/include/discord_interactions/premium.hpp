@@ -1,15 +1,6 @@
 #pragma once
 
-// Entitlements and premium-upgrade prompts for monetized apps.
-//
-// Discord delivers an app's active entitlements on every interaction in the
-// top-level "entitlements" array. Features are gated by SKU ownership, and
-// upgrades are prompted with a style-6 "premium" button whose label and target
-// Discord renders itself from the SKU — the app supplies only the sku_id.
-//
-// Note: the PREMIUM_REQUIRED (type 10) interaction callback is DEPRECATED by
-// Discord in favor of premium buttons; response.hpp records the constant for
-// completeness only. Prefer premium_button().
+// Use premium buttons because Discord deprecated the premium-required callback.
 
 #include <nlohmann/json.hpp>
 
@@ -31,13 +22,7 @@ inline json entitlements(const json& interaction) {
     return json::array();
 }
 
-// True when the interaction carries an entitlement that matches sku_id, is not
-// "deleted": true, and — when now_iso8601 is supplied — is currently active:
-// an absent/null "starts_at" or a "starts_at" lexicographically <= now_iso8601
-// (not yet started otherwise), and an absent/null "ends_at" or an "ends_at"
-// lexicographically greater than now_iso8601 (ISO-8601 UTC strings compare
-// correctly byte-for-byte when zero-padded to the same shape). An empty
-// now_iso8601 (the default) skips both time checks entirely.
+// Zero-padded UTC timestamps can be compared lexicographically.
 inline bool has_entitlement_for_sku(const json& interaction, const std::string& sku_id,
                                     const std::string& now_iso8601 = "") {
     const json ents = entitlements(interaction);
@@ -80,11 +65,5 @@ inline bool has_entitlement_for_sku(const json& interaction, const std::string& 
     return false;
 }
 
-// A premium upgrade button (type 2, style 6). Carries only the sku_id — Discord
-// renders the label and the purchase flow itself, so no label or custom_id keys
-// are emitted.
-inline json premium_button(const std::string& sku_id) {
-    return json{{"type", 2}, {"style", 6}, {"sku_id", sku_id}};
-}
-
+// Discord supplies the label and purchase flow for premium buttons.
 }  // namespace discord_interactions

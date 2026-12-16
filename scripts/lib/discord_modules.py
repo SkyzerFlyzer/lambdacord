@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import unicodedata
 from pathlib import Path
@@ -8,8 +9,7 @@ class ModuleError(RuntimeError):
     pass
 
 
-# Documented Discord locale identifiers (Discord "Locales" reference). Localized
-# name/description maps may only key on these.
+# Locale keys must be recognised by Discord.
 DISCORD_LOCALES = frozenset(
     {
         "id", "da", "de", "en-GB", "en-US", "es-ES", "es-419", "fr", "hr", "it",
@@ -27,14 +27,10 @@ _CMD_MESSAGE = 3
 _OPT_SUBCOMMAND = 1
 _OPT_SUBCOMMAND_GROUP = 2
 
-# Every valid Discord application command option type (SUB_COMMAND=1 ..
-# ATTACHMENT=11). An option with a missing or out-of-range type would pass
-# --validate-only as a leaf option, then be rejected by Discord's bulk overwrite.
+# Reject unsupported option types before Discord rejects the bulk overwrite.
 _OPTION_TYPES = frozenset(range(1, 12))
 
-# Manifest route-kind vocabulary. `user_commands` / `message_commands` are the
-# context menu kinds (T3.1); `route_map` works for every kind listed here and
-# manifest validation type-checks each kind's mapping.
+# Context menu routes use the same manifest validation as other routes.
 ROUTE_KINDS = (
     "commands",
     "components",
@@ -43,13 +39,9 @@ ROUTE_KINDS = (
     "user_commands",
     "message_commands",
 )
+LAMBDA_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
-# Route kinds whose router has NO env route-map override: the modal and
-# autocomplete routers always derive their worker Lambda name mechanically
-# (discord-modal-<prefix> / discord-autocomplete-<path>-<option>). A
-# non-mechanical target on these kinds is dead config that can never be
-# invoked, so it is a hard ERROR rather than the supported-override WARNING that
-# the map-backed kinds (commands / *_commands / components) get.
+# Modal and autocomplete routers cannot invoke non-mechanical targets.
 MAPLESS_ROUTE_KINDS = ("modals", "autocomplete")
 
 
@@ -62,13 +54,40 @@ def read_json(path: Path):
         raise ModuleError(f"invalid JSON in {path}: {exc}") from exc
 
 
-def discover_modules(repo_root: Path):
-    modules_root = repo_root / "modules"
-    if not modules_root.exists():
-        return []
+def _selected_manifest_paths(repo_root: Path, module_paths=None):
+    """Resolve module selections relative to the repository root."""
+    repo_root = repo_root.resolve()
+    if module_paths is None:
+        modules_root = repo_root / "modules"
+        if not modules_root.exists():
+            return []
+        return sorted(modules_root.glob("*/module.manifest.json"))
+
+    manifest_paths = set()
+    for raw_path in module_paths:
+        path = Path(raw_path)
+        if not path.is_absolute():
+            path = repo_root / path
+        path = path.resolve()
+        manifest_path = path if path.name == "module.manifest.json" else path / "module.manifest.json"
+
+        try:
+            manifest_path.relative_to(repo_root)
+        except ValueError as exc:
+            raise ModuleError(f"module path must be inside the repository: {raw_path}") from exc
+        if not manifest_path.is_file():
+            raise ModuleError(f"module manifest not found for path: {raw_path}")
+        manifest_paths.add(manifest_path)
+
+    return sorted(manifest_paths)
+
+
+def discover_modules(repo_root: Path, module_paths=None):
+    """Discover all installed modules or only an explicit path selection."""
+    repo_root = repo_root.resolve()
 
     modules = []
-    for manifest_path in sorted(modules_root.glob("*/module.manifest.json")):
+    for manifest_path in _selected_manifest_paths(repo_root, module_paths):
         manifest = read_json(manifest_path)
         module_dir = manifest_path.parent
         name = manifest.get("name")
@@ -89,14 +108,15 @@ def module_commands(module):
     return commands
 
 
-def all_module_commands(repo_root: Path):
+def all_module_commands(repo_root: Path, module_paths=None):
+    """Merge command schemas from all installed or explicitly selected modules."""
     commands = []
-    for module in discover_modules(repo_root):
+    for module in discover_modules(repo_root, module_paths):
         commands.extend(module_commands(module))
     return commands
 
 
-def lambda_dirs(repo_root: Path):
+def lambda_dirs(repo_root: Path, module_paths=None):
     dirs = [
         repo_root / "src" / "lambdas" / "discord-interactions",
         repo_root / "src" / "lambdas" / "discord-application-command-handler",
@@ -105,7 +125,7 @@ def lambda_dirs(repo_root: Path):
         repo_root / "src" / "lambdas" / "discord-autocomplete-handler",
     ]
 
-    for module in discover_modules(repo_root):
+    for module in discover_modules(repo_root, module_paths):
         manifest = module["manifest"]
         for rel in manifest.get("lambdas", []):
             if not isinstance(rel, str) or not rel:
@@ -115,15 +135,7 @@ def lambda_dirs(repo_root: Path):
 
 
 def route_map(repo_root: Path, route_kind: str):
-    """Merge every installed module's ``routes.<route_kind>`` mapping.
-
-    Route values may use either the plain string form (``"discord-cmd-x"``) or
-    the object form (``{"lambda": "discord-cmd-x", "ephemeral_defer": true}``,
-    T3.2). Object-form values are normalized to their target Lambda name so
-    every consumer keeps seeing ``route -> function-name string``; values that
-    fit neither form pass through unchanged (shape validation lives in
-    :func:`validate_module_manifests`).
-    """
+    """Merge manifest routes and normalize their target names."""
     routes = {}
     for module in discover_modules(repo_root):
         mapping = module["manifest"].get("routes", {}).get(route_kind, {})
@@ -137,24 +149,12 @@ def route_map(repo_root: Path, route_kind: str):
     return routes
 
 
-# Route kinds whose object form may carry an ``ephemeral_defer`` flag. Slash
-# commands opt in by their full command path; context menu commands
-# (user_commands / message_commands) opt in by their raw command name, which is
-# exactly the key the ingress matches a type-2/3 interaction against.
-EPHEMERAL_DEFER_KINDS = ("commands", "user_commands", "message_commands")
+# Match command paths and context menu names exactly as ingress receives them.
+EPHEMERAL_DEFER_KINDS = ("commands", "user_commands", "message_commands", "modals")
 
 
-def ephemeral_defer_routes(manifests):
-    """Merged ephemeral-defer opt-ins across module manifests (T3.2 / AD-5).
-
-    ``manifests`` is an iterable of parsed manifest dicts. Returns the sorted,
-    deduplicated list of route keys whose object-form entry sets
-    ``"ephemeral_defer": true`` — command paths from ``routes.commands`` and raw
-    context-menu command names from ``routes.user_commands`` /
-    ``routes.message_commands`` (the ingress matches context menus on the raw
-    name). Plain-string routes and object routes without the flag (or with
-    ``false``) contribute nothing; other route kinds never opt in.
-    """
+def ephemeral_defer_routes(manifests, kinds=("commands", "user_commands", "message_commands")):
+    """Collect sorted, unique ephemeral-defer route keys for the requested kinds."""
     paths = set()
     for manifest in manifests:
         if not isinstance(manifest, dict):
@@ -162,7 +162,7 @@ def ephemeral_defer_routes(manifests):
         routes = manifest.get("routes", {})
         if not isinstance(routes, dict):
             continue
-        for kind in EPHEMERAL_DEFER_KINDS:
+        for kind in kinds:
             mapping = routes.get(kind, {})
             if not isinstance(mapping, dict):
                 continue
@@ -174,34 +174,30 @@ def ephemeral_defer_routes(manifests):
     return sorted(paths)
 
 
-# ---------------------------------------------------------------------------
-# Discord-rule command schema validation (T4.1)
-#
-# These checks mirror what Discord's command-registration endpoint will reject,
-# so authors catch problems at `register-discord-commands.py --validate-only`
-# time instead of on a live bulk-overwrite. Errors are returned as plain strings
-# and surfaced through the same aggregation mechanism as manifest validation
-# (`validate_module_manifests` joins them with "; " into a ModuleError).
-# ---------------------------------------------------------------------------
+SYNC_RESPONSE_KINDS = ("commands", "components")
+
+
+def sync_response_routes(manifests):
+    """Sorted unique sync routes, prefixed by kind because a command and a component may share a key."""
+    return sorted({
+        f"{kind}:{route}"
+        for manifest in manifests
+        for kind in SYNC_RESPONSE_KINDS
+        for route, value in manifest.get("routes", {}).get(kind, {}).items()
+        if isinstance(value, dict) and value.get("respond") == "sync"
+    })
+
+
+# Validate schemas before Discord can reject a bulk overwrite.
 
 
 def _is_name_char(ch: str) -> bool:
-    # Approximation of Discord's ^[-_\p{L}\p{N}]{1,32}$ name pattern without any
-    # regex \p{} support (no third-party `regex` dependency): accept '-' and '_'
-    # plus any character whose Unicode general category starts with 'L' (letter,
-    # covering \p{L}) or 'N' (number, covering \p{N}). This is Unicode-aware and
-    # matches Discord's intent for the common cases; it does not reproduce every
-    # edge of Unicode property matching exactly.
+    # Approximate Discord name properties without a third-party regex dependency.
     if ch in ("-", "_"):
         return True
     if unicodedata.category(ch)[0] in ("L", "N"):
         return True
-    # Discord's real pattern also includes \p{sc=Deva}\p{sc=Thai}, which pull in
-    # combining marks (general category M) that the L*/N* rule above misses.
-    # Python's stdlib has no Unicode script properties, so approximate those two
-    # scripts by their primary Unicode blocks — Devanagari U+0900–U+097F and Thai
-    # U+0E00–U+0E7F — accepting any codepoint in range regardless of category.
-    # This is a block approximation, not an exact \p{sc=...} match.
+    # Approximate script properties by Unicode blocks because the standard library lacks them.
     cp = ord(ch)
     if 0x0900 <= cp <= 0x097F or 0x0E00 <= cp <= 0x0E7F:
         return True
@@ -264,17 +260,14 @@ def _check_choices(option, subject: str, problems):
             f"{subject} sets both autocomplete and choices, which are mutually exclusive"
         )
 
-    # FIX 2: autocomplete is only legal on STRING(3)/INTEGER(4)/NUMBER(10). It
-    # must be rejected on any other type even when no choices are declared.
+    # Discord permits autocomplete only on string and numeric options.
     if option.get("autocomplete") is True and otype not in _CHOICE_VALUE_TYPE_NAME:
         problems.append(
             f"{subject} sets autocomplete on option type {otype!r}; "
             "autocomplete is only valid on STRING, INTEGER, or NUMBER options"
         )
 
-    # FIX 3: static choices are only legal on STRING(3)/INTEGER(4)/NUMBER(10).
-    # A non-choice option type carrying choices must be rejected (previously the
-    # type check was skipped entirely for such options).
+    # Discord permits static choices only on string and numeric options.
     if choices is not None and otype not in _CHOICE_VALUE_TYPE_NAME:
         problems.append(
             f"{subject} declares choices on option type {otype!r}; "
@@ -298,8 +291,7 @@ def _check_choices(option, subject: str, problems):
         if "name" not in choice or "value" not in choice:
             problems.append(f"{subject} each choice must include a name and value")
             continue
-        # FIX 5: a choice name must be a string of 1..100 chars. Previously only
-        # overlong strings were caught, so "" and non-strings slipped through.
+        # Discord requires choice names to contain between one and 100 characters.
         cname = choice.get("name")
         if not isinstance(cname, str):
             problems.append(f"{subject} choice name must be a string")
@@ -320,9 +312,7 @@ def _check_choices(option, subject: str, problems):
 
 
 def _check_options(options, container_type, subject: str, problems):
-    # container_type is None at the top command level, or the option type of the
-    # enclosing subcommand (1) / group (2). It drives the nesting-depth rule:
-    # group -> subcommand is the deepest legal chain.
+    # The enclosing option type determines the allowed nesting depth.
     if options is None:
         return
     if not isinstance(options, list):
@@ -372,10 +362,7 @@ def _check_options(options, container_type, subject: str, problems):
         ):
             problems.append(f"{opt_subject} has unsupported type {otype!r}")
 
-        # FIX 4: a SUB_COMMAND_GROUP (type 2) may only contain SUB_COMMAND
-        # (type 1) children. A leaf option directly inside a group was
-        # previously accepted; reject it. (A group nested in a group is caught
-        # by the nesting-depth rule below, so it is excluded here.)
+        # Discord permits only subcommands inside a subcommand group.
         if (
             container_type == _OPT_SUBCOMMAND_GROUP
             and isinstance(otype, int)
@@ -427,9 +414,7 @@ def _check_options(options, container_type, subject: str, problems):
                 )
             _check_options(option.get("options"), otype, opt_subject, problems)
         else:
-            # FIX 6: "required" must be a boolean when present. A non-boolean
-            # (e.g. the string "false") would otherwise coerce truthy via bool()
-            # and silently distort the required-before-optional ordering check.
+            # Require a boolean so truthy strings cannot distort required-option ordering.
             raw_required = option.get("required", False)
             if "required" in option and not isinstance(raw_required, bool):
                 problems.append(
@@ -529,11 +514,7 @@ def _check_command(command, module_name: str, problems):
 
 
 def validate_command_schema(commands, module_name: str = "module"):
-    """Return a list of Discord-rule violations found in a command schema array.
-
-    Empty list means the schema is acceptable to Discord for the rules covered
-    here. Callers aggregate these strings alongside manifest problems.
-    """
+    """Report Discord schema violations for aggregation with manifest errors."""
     problems = []
     if not isinstance(commands, list):
         return problems
@@ -546,10 +527,7 @@ def validate_command_schema(commands, module_name: str = "module"):
         if not isinstance(name, str) or not name:
             problems.append(f"{module_name}: each command must have a non-empty name")
             continue
-        # Discord treats (name, type) as the identity of a top-level command;
-        # duplicates of the same name and type collide on bulk overwrite. The
-        # default type is CHAT_INPUT (1). Use repr(type) so a non-hashable/odd
-        # type value cannot raise here.
+        # Use repr so malformed unhashable command types cannot break duplicate checks.
         command_key = (name, repr(command.get("type", _CMD_CHAT_INPUT)))
         if command_key in seen_command_keys:
             problems.append(f"{module_name}: duplicate command name {name!r}")
@@ -559,13 +537,7 @@ def validate_command_schema(commands, module_name: str = "module"):
 
 
 def _load_module_commands_optional(module):
-    """Read a module's declared command schema if the file is present and valid.
-
-    Returns the parsed list, or ``None`` when the manifest declares no commands
-    file, the file is absent on disk, or its contents are not a JSON array.
-    Never raises: schema *content* validation is advisory here (manifest-level
-    validation stays characterization-stable).
-    """
+    """Read an optional module command schema without raising for absent or invalid content."""
     manifest = module["manifest"]
     commands_file = manifest.get("commands")
     if not isinstance(commands_file, str) or not commands_file:
@@ -580,38 +552,11 @@ def _load_module_commands_optional(module):
     return commands if isinstance(commands, list) else None
 
 
-def command_count_by_module(repo_root: Path):
-    """Report the total command count per module (informational, not an error).
-
-    Modules whose commands file is absent report ``0``.
-    """
-    counts = {}
-    for module in discover_modules(repo_root):
-        commands = _load_module_commands_optional(module)
-        counts[module["manifest"]["name"]] = len(commands) if commands else 0
-    return counts
-
-
-# ---------------------------------------------------------------------------
-# Route <-> schema <-> Lambda-folder consistency (T4.2)
-#
-# The "naming convention is load-bearing": the application-command handler
-# derives the target Lambda name mechanically from a command path
-# (`<group> <subcommand>` -> `discord-cmd-<group>-<subcommand>`). This check
-# catches drift between a module's command schema, its manifest route map, and
-# the Lambda folders on disk before a live registration/deploy. Errors join the
-# same aggregation as `validate_module_manifests`; an unreferenced Lambda folder
-# is surfaced as a WARNING (returned separately, never a validation failure).
-# ---------------------------------------------------------------------------
+# Check naming consistency before registration and deployment.
 
 
 def _route_target_name(value):
-    """Return the target Lambda name for a manifest route value.
-
-    Tolerates both the plain-string form (``"discord-cmd-foo"``) and the
-    object form (``{"lambda": "discord-cmd-foo", "ephemeral_defer": true}``,
-    T3.2). Returns ``None`` for values that fit neither form.
-    """
+    """Extract a target Lambda name from either manifest route form."""
     if isinstance(value, str):
         return value
     if isinstance(value, dict):
@@ -622,15 +567,7 @@ def _route_target_name(value):
 
 
 def _collect_schema_paths_and_autocompletes(commands):
-    """Derive chat-input command paths and autocomplete option targets.
-
-    Mirrors the application-command handler's derivation exactly: a CHAT_INPUT
-    command contributes a path only when it is nested (a subcommand) or has no
-    subcommand/group options; groups (type 2) and subcommands (type 1) are
-    walked to their leaves. Returns ``(paths, autocompletes)`` where ``paths``
-    is a set of space-joined command paths and ``autocompletes`` is a list of
-    ``(path, option_name)`` pairs for options flagged ``"autocomplete": true``.
-    """
+    """Derive chat-input command paths and autocomplete option targets."""
     paths = set()
     autocompletes = []
 
@@ -697,13 +634,7 @@ def _route_targets(mapping):
     return targets
 
 
-# ASCII-only lowercase table (A-Z -> a-z). See ``context_menu_route_suffix`` in
-# src/include/discord_interactions/interaction.hpp: the C++ router lowercases
-# ASCII bytes only and leaves multibyte UTF-8 untouched. Python's ``str.lower()``
-# case-folds non-ASCII too ("Über" -> "über"), which would derive a different
-# Lambda name than the router actually invokes — so every context-menu
-# name->lambda derivation must go through this ASCII-only path to stay
-# byte-identical to the router.
+# Match the router’s ASCII-only lowercase behavior for multibyte names.
 _ASCII_LOWER = str.maketrans(
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"
 )
@@ -716,27 +647,7 @@ def context_menu_route_suffix(name: str) -> str:
 
 
 def check_route_consistency(modules):
-    """Cross-check command schemas, manifest routes, and Lambda folders.
-
-    ``modules`` is the list returned by :func:`discover_modules`. Returns
-    ``{"errors": [...], "warnings": [...]}`` with every message prefixed by the
-    owning module name. Errors are hard consistency failures; warnings flag an
-    unreferenced Lambda folder without failing validation.
-
-    Schema/command-route consistency is enforced for a module once it declares
-    at least one command route (i.e. it has opted into routing); a module with a
-    schema but no command routes is treated as not-yet-wired and only its
-    autocomplete and orphan-folder checks run. Context-menu route kinds
-    (``user_commands`` / ``message_commands``) are validated when present and
-    tolerated when absent, so this check does not hard-depend on T3.1.
-
-    Route-map overrides are a supported feature (T4.2 decision): for
-    ``commands`` / ``user_commands`` / ``message_commands`` / ``autocomplete`` /
-    ``components`` / ``modals``, a route target that EQUALS the mechanical
-    derivation keeps the folder-existence ERROR, while a target that DIFFERS is
-    a WARNING ("non-mechanical route target ... ensure it is deployed and
-    IAM-granted") — the Terraform grants invoke on every manifest route target.
-    """
+    """Cross-check command schemas, manifest routes and Lambda folders."""
     errors = []
     warnings = []
 
@@ -748,9 +659,7 @@ def check_route_consistency(modules):
         )
 
     def _check_mechanical_target(prefix, kind, key, target, derived, existing_folders):
-        # Mechanical target -> folder must exist (error). Non-mechanical target
-        # -> supported override (warning). ``target is None`` means a malformed
-        # route value already flagged by manifest validation; skip it here.
+        # Only mechanical targets require a matching folder.
         if target is None:
             return
         if target == derived:
@@ -760,8 +669,7 @@ def check_route_consistency(modules):
                     f"{target!r} does not exist in the module"
                 )
         elif kind in MAPLESS_ROUTE_KINDS:
-            # No env route-map override exists for these routers, so a
-            # non-mechanical target is dead config (FIX 1): hard ERROR.
+            # Modal and autocomplete routers cannot invoke non-mechanical targets.
             errors.append(
                 f"{prefix} {kind} route {key!r} has a non-mechanical route "
                 f"target {target!r}, but the {kind} router has no route-map "
@@ -781,10 +689,16 @@ def check_route_consistency(modules):
             routes = {}
         existing_folders = _existing_folder_basenames(module)
 
-        # Component/modal routes have no schema to cross-check, but their target
-        # names are still mechanically derived (discord-component-<prefix> /
-        # discord-modal-<prefix>). Apply the same mechanical-vs-override policy.
-        # These run regardless of whether a command schema is present.
+        for kind in ROUTE_KINDS:
+            for key, target in sorted(_route_targets(routes.get(kind, {})).items()):
+                if target is None:
+                    continue
+                if not LAMBDA_NAME_RE.match(target):
+                    errors.append(
+                        f"{prefix} {kind} route {key!r} target {target!r} is not a valid Lambda function name (must match ^[A-Za-z0-9_-]{{1,64}}$)"
+                    )
+
+        # Component and modal target checks apply even without a command schema.
         for kind, name_prefix in (
             ("components", "discord-component-"),
             ("modals", "discord-modal-"),
@@ -803,8 +717,7 @@ def check_route_consistency(modules):
 
         command_routes = _route_targets(routes.get("commands", {}))
 
-        # Schema -> route -> folder. Only enforced once the module declares a
-        # command route (see the docstring): a route-less schema is not-yet-wired.
+        # A schema without command routes may not yet be wired.
         if command_routes:
             for path in sorted(schema_paths):
                 derived = "discord-cmd-" + path.replace(" ", "-")
@@ -874,8 +787,7 @@ def check_route_consistency(modules):
                         f"{prefix} {kind} route {route_name!r} has no matching command in the schema"
                     )
 
-        # Orphan Lambda folders -> warning. A folder is referenced if any route
-        # kind targets it, or the error mapper points at it.
+        # Warn when no route or error mapper references a Lambda folder.
         referenced = set()
         for route_kind in ROUTE_KINDS:
             referenced.update(filter(None, _route_targets(routes.get(route_kind, {})).values()))
@@ -894,12 +806,18 @@ def check_route_consistency(modules):
     return {"errors": errors, "warnings": warnings}
 
 
-def validate_module_manifests(repo_root: Path):
+def validate_module_manifests(repo_root: Path, module_paths=None):
     problems = []
-    modules = discover_modules(repo_root)
+    modules = discover_modules(repo_root, module_paths)
+    route_owners = {}
     for module in modules:
         manifest = module["manifest"]
         module_dir = module["dir"]
+        if "dynamodb" in manifest:
+            budget = manifest["dynamodb"]
+            if (not isinstance(budget, dict) or set(budget) != {"read_capacity", "write_capacity"}
+                    or any(type(budget[k]) is not int or budget[k] < 0 for k in budget)):
+                problems.append(f"{module['manifest_path']} dynamodb must have non-negative integer read_capacity and write_capacity")
         routes = manifest.get("routes", {})
         lambdas = set(manifest.get("lambdas", []))
 
@@ -916,24 +834,38 @@ def validate_module_manifests(repo_root: Path):
             for route, function_name in mapping.items():
                 if not isinstance(route, str) or not route:
                     problems.append(f"{module['manifest_path']} has an invalid {route_kind} route")
+                else:
+                    route_owners.setdefault((route_kind, route), []).append(manifest["name"])
                 if isinstance(function_name, str) and function_name:
                     continue
                 if isinstance(function_name, dict):
-                    # Object route form (T3.2): requires a non-empty string
-                    # "lambda"; "ephemeral_defer" must be a boolean and is only
-                    # legal on command routes.
+                    # Object routes require a target and permit ephemeral defer only on supported kinds.
                     target = function_name.get("lambda")
                     if not isinstance(target, str) or not target:
                         problems.append(
                             f"{module['manifest_path']} route {route!r} object form "
                             'must include a non-empty string "lambda"'
                         )
+                    if "respond" in function_name:
+                        if (route_kind not in SYNC_RESPONSE_KINDS
+                                or function_name["respond"] != "sync"):
+                            problems.append(
+                                f"{module['manifest_path']} route {route!r}: respond must be "
+                                '"sync" and is only legal on commands and components'
+                            )
+                        if "ephemeral_defer" in function_name:
+                            problems.append(f"route {route!r}: respond cannot combine with ephemeral_defer")
+                        if isinstance(route, str) and (
+                            not route.strip() or route != route.strip() or "," in route
+                            or (route_kind == "components" and ":" in route)
+                        ):
+                            problems.append(f"route {route!r}: respond key must be an exact CSV path or component prefix")
                     if "ephemeral_defer" in function_name:
                         if route_kind not in EPHEMERAL_DEFER_KINDS:
                             problems.append(
                                 f"{module['manifest_path']} route {route!r} sets "
                                 f"ephemeral_defer on routes.{route_kind} "
-                                "(only command and context-menu routes may opt in)"
+                                "(only command, context-menu and modal routes may opt in)"
                             )
                         elif not isinstance(function_name["ephemeral_defer"], bool):
                             problems.append(
@@ -941,14 +873,14 @@ def validate_module_manifests(repo_root: Path):
                                 "ephemeral_defer must be a boolean"
                             )
                         elif function_name["ephemeral_defer"] is True and (
-                            isinstance(route, str) and "," in route
+                            isinstance(route, str) and ("," in route or (route_kind == "modals" and (":" in route or route != route.strip())))
                         ):
                             # The opted-in keys are joined into the
                             # DISCORD_EPHEMERAL_DEFER_ROUTES CSV allowlist; a comma
                             # in the key would split it into two bogus entries.
                             problems.append(
                                 f"{module['manifest_path']} route {route!r} sets "
-                                "ephemeral_defer but its key contains a comma, "
+                                "ephemeral_defer but its key contains a comma or invalid modal prefix, "
                                 "which breaks the DISCORD_EPHEMERAL_DEFER_ROUTES "
                                 "CSV allowlist"
                             )
@@ -974,15 +906,18 @@ def validate_module_manifests(repo_root: Path):
             if not (module_dir / terraform_dir / "main.tf").exists():
                 problems.append(f"{manifest['name']} terraform missing main.tf: {terraform_dir}")
 
-        # Discord-rule command schema validation (T4.1). Only runs when the
-        # declared commands file is present and is a JSON array, so a manifest
-        # that merely names a not-yet-written schema stays valid at this layer.
+        # Validate command schemas only when a declared JSON array is available.
         commands = _load_module_commands_optional(module)
         if commands is not None:
             problems.extend(validate_command_schema(commands, manifest["name"]))
 
-    # Route <-> schema <-> Lambda-folder consistency (T4.2). Errors join the
-    # aggregation; warnings are surfaced to stderr without failing validation.
+    for (kind, key), owners in sorted(route_owners.items()):
+        if len(owners) > 1:
+            problems.append(
+                f"duplicate {kind} route {key!r} declared by modules {', '.join(sorted(owners))}"
+            )
+
+    # Surface route consistency warnings without failing validation.
     consistency = check_route_consistency(modules)
     problems.extend(consistency["errors"])
     for warning in consistency["warnings"]:

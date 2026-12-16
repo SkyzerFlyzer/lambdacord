@@ -1,0 +1,108 @@
+{
+  "lambda": "discord-interactions",
+  "env": {
+    "DISCORD_SYNC_RESPONSE_ROUTES": "components:test-form,commands:form open",
+    "DISCORD_COMMAND_ROUTES": "{\"form open\": \"discord-component-test-form\"}"
+  },
+  "mocks": [
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-message-component-handler/invocations$",
+      "forward": true
+    },
+    {
+      "service": "lambda",
+      "method": "POST",
+      "path": "^/2015-03-31/functions/discord-component-test-form/invocations$",
+      "status": 200,
+      "delay_ms": 2200,
+      "body": {}
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":1}",
+        "isBase64Encoded": false
+      }
+    },
+    {
+      "event": {
+        "version": "2.0",
+        "headers": {
+          "x-signature-timestamp": "{{now}}",
+          "x-signature-ed25519": "{{ed25519_sign}}"
+        },
+        "body": "{\"type\":3,\"data\":{\"custom_id\":\"test-form:x\"}}",
+        "isBase64Encoded": false
+      }
+    }
+  ],
+  "expect": {
+    "responses": [
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "$exact": {
+                "type": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "statusCode": 200,
+          "body": {
+            "$json": {
+              "$exact": {
+                "type": 4,
+                "data": {
+                  "flags": 64,
+                  "embeds": [
+                    {
+                      "title": "Unavailable",
+                      "description": "That couldn't open right now. Try again.",
+                      "color": 15548997
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "requests": {
+      "count": 2,
+      "matching": [
+        {
+          "match": {
+            "service": "lambda",
+            "path": "/2015-03-31/functions/discord-message-component-handler/invocations",
+            "headers": {
+              "x-amz-invocation-type": "RequestResponse"
+            }
+          },
+          "count": 1
+        },
+        {
+          "match": {
+            "service": "discord"
+          },
+          "count": 0
+        }
+      ]
+    }
+  }
+}

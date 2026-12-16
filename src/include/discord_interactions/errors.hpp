@@ -74,31 +74,6 @@ struct ModuleError : std::exception {
     }
 };
 
-inline json to_json(const ModuleError& error) {
-    return {
-        {"code", error.code},
-        {"category", error_category_name(error.category)},
-        {"internal_message", error.internal_message},
-        {"function", error.function},
-        {"file", error.file},
-        {"line", error.line},
-        {"safe_context", error.safe_context},
-        {"debug_context", error.debug_context},
-    };
-}
-
-inline json error_mapper_request(const std::string& module_name,
-                                 const std::string& route,
-                                 const json& interaction,
-                                 const ModuleError& error) {
-    return {
-        {"module", module_name},
-        {"route", route},
-        {"interaction", interaction},
-        {"error", to_json(error)},
-    };
-}
-
 }  // namespace discord_interactions
 
 #define MODULE_ERROR(code, category, message) \

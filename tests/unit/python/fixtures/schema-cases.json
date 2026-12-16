@@ -1,0 +1,2180 @@
+[
+  {
+    "commands": [
+      {
+        "name": "roll-2_d20",
+        "description": "d"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "bad$name",
+        "description": "d"
+      }
+    ],
+    "errors": [
+      "demo: command 'bad$name' name must be 1-32 characters using only letters, digits, '-' or '_'"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "description": "d"
+      }
+    ],
+    "errors": [
+      "demo: command 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' name must be 1-32 characters using only letters, digits, '-' or '_'"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "café",
+        "description": "d"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "नाम",
+        "description": "d"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "กั",
+        "description": "d"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "ping",
+        "description": "d"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "Ping",
+        "description": "d"
+      }
+    ],
+    "errors": [
+      "demo: command 'Ping' name must be lowercase"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "ping",
+        "description": "Ping the bot"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "ping"
+      }
+    ],
+    "errors": [
+      "demo: command 'ping' description must be 1-100 characters"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "ping",
+        "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    ],
+    "errors": [
+      "demo: command 'ping' description must be 1-100 characters"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "ping",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "q"
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'ping' option 'q' description must be 1-100 characters"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "Report User",
+        "type": 2
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "Pin Message",
+        "type": 3
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "Report User",
+        "type": 2,
+        "description": "x"
+      }
+    ],
+    "errors": [
+      "demo: command 'Report User' must not have a description"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "Pin",
+        "type": 3,
+        "options": [
+          {
+            "type": 3,
+            "name": "x",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'Pin' must not have options"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "ping",
+        "description": "d"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "ping",
+        "type": 1,
+        "description": "d"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "Report User",
+        "type": 2
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "Pin Message",
+        "type": 3
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "type": 4,
+        "description": "d"
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' has unsupported command type 4"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "type": "1",
+        "description": "d"
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' command type must be an integer"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "type": true,
+        "description": "d"
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' command type must be an integer"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "first",
+            "description": "d"
+          },
+          {
+            "type": 3,
+            "name": "second",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "Bad Name",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option name 'Bad Name' must be 1-32 characters using only letters, digits, '-' or '_'"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "dup",
+            "description": "d"
+          },
+          {
+            "type": 4,
+            "name": "dup",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' has a duplicate option name 'dup'"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "req",
+            "description": "d",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "opt",
+            "description": "d",
+            "required": false
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "opt",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "req",
+            "description": "d",
+            "required": true
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'req' is required and must come before optional options"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o0",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o1",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o2",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o3",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o4",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o5",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o6",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o7",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o8",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o9",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o10",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o11",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o12",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o13",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o14",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o15",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o16",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o17",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o18",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o19",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o20",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o21",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o22",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o23",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o24",
+            "description": "d",
+            "required": false
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o0",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o1",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o2",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o3",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o4",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o5",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o6",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o7",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o8",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o9",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o10",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o11",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o12",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o13",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o14",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o15",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o16",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o17",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o18",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o19",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o20",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o21",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o22",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o23",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o24",
+            "description": "d",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "o25",
+            "description": "d",
+            "required": false
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' has 26 options (maximum 25)"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 1,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 2,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 4,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 5,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 6,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 7,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 8,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 9,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 10,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 11,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 99,
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'opt' has unsupported type 99"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "name": "opt",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'opt' is missing a type"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "One",
+                "value": "one"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "c0",
+                "value": "0"
+              },
+              {
+                "name": "c1",
+                "value": "1"
+              },
+              {
+                "name": "c2",
+                "value": "2"
+              },
+              {
+                "name": "c3",
+                "value": "3"
+              },
+              {
+                "name": "c4",
+                "value": "4"
+              },
+              {
+                "name": "c5",
+                "value": "5"
+              },
+              {
+                "name": "c6",
+                "value": "6"
+              },
+              {
+                "name": "c7",
+                "value": "7"
+              },
+              {
+                "name": "c8",
+                "value": "8"
+              },
+              {
+                "name": "c9",
+                "value": "9"
+              },
+              {
+                "name": "c10",
+                "value": "10"
+              },
+              {
+                "name": "c11",
+                "value": "11"
+              },
+              {
+                "name": "c12",
+                "value": "12"
+              },
+              {
+                "name": "c13",
+                "value": "13"
+              },
+              {
+                "name": "c14",
+                "value": "14"
+              },
+              {
+                "name": "c15",
+                "value": "15"
+              },
+              {
+                "name": "c16",
+                "value": "16"
+              },
+              {
+                "name": "c17",
+                "value": "17"
+              },
+              {
+                "name": "c18",
+                "value": "18"
+              },
+              {
+                "name": "c19",
+                "value": "19"
+              },
+              {
+                "name": "c20",
+                "value": "20"
+              },
+              {
+                "name": "c21",
+                "value": "21"
+              },
+              {
+                "name": "c22",
+                "value": "22"
+              },
+              {
+                "name": "c23",
+                "value": "23"
+              },
+              {
+                "name": "c24",
+                "value": "24"
+              },
+              {
+                "name": "c25",
+                "value": "25"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' has 26 choices (maximum 25)"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+                "value": "v"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' choice name 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn' exceeds 100 characters"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "n",
+                "value": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' choice value exceeds 100 characters"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "n",
+                "value": "hello"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 4,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "n",
+                "value": 5
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 10,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "n",
+                "value": 1.5
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "n",
+                "value": 5
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' choice value type must match the STRING option"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 4,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "n",
+                "value": "5"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' choice value type must match the INTEGER option"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 10,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "n",
+                "value": "x"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' choice value type must match the NUMBER option"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "n"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' each choice must include a name and value"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "value": "v"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' each choice must include a name and value"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": []
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' choices must not be empty when present"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "autocomplete": true,
+            "choices": [
+              {
+                "name": "n",
+                "value": "v"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' sets both autocomplete and choices, which are mutually exclusive"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "autocomplete": true
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 4,
+            "name": "o",
+            "description": "d",
+            "autocomplete": true
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 5,
+            "name": "o",
+            "description": "d",
+            "autocomplete": true
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' sets autocomplete on option type 5; autocomplete is only valid on STRING, INTEGER, or NUMBER options"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "n",
+                "value": "v"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 6,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "n",
+                "value": "v"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' declares choices on option type 6; choices are only valid on STRING, INTEGER, or NUMBER options"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "admin",
+        "description": "d",
+        "options": [
+          {
+            "type": 2,
+            "name": "user",
+            "description": "d",
+            "options": [
+              {
+                "type": 1,
+                "name": "add",
+                "description": "d"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "admin",
+        "description": "d",
+        "options": [
+          {
+            "type": 2,
+            "name": "user",
+            "description": "d",
+            "options": [
+              {
+                "type": 3,
+                "name": "leaf",
+                "description": "d"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'admin' option 'user' option 'leaf' is inside a subcommand group, which may only contain subcommands"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "One",
+                "value": "v"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": "",
+                "value": "v"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' choice name must not be empty"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "choices": [
+              {
+                "name": 123,
+                "value": "v"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' choice name must be a string"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "required": true
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "o",
+            "description": "d",
+            "required": "false"
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' option 'o' required must be a boolean when present"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 1,
+            "name": "sub",
+            "description": "d"
+          },
+          {
+            "type": 3,
+            "name": "leaf",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' must not mix subcommands/groups with other options at the same level"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "options": [
+          {
+            "type": 3,
+            "name": "a",
+            "description": "d"
+          },
+          {
+            "type": 4,
+            "name": "b",
+            "description": "d"
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "ping",
+        "description": "d"
+      },
+      {
+        "name": "ping",
+        "description": "d"
+      }
+    ],
+    "errors": [
+      "demo: duplicate command name 'ping'"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "report",
+        "description": "d"
+      },
+      {
+        "name": "report",
+        "type": 2
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "name_localizations": {
+          "en-US": 123
+        }
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' name_localizations['en-US'] must be a string"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "admin",
+        "description": "d",
+        "options": [
+          {
+            "type": 2,
+            "name": "user",
+            "description": "d",
+            "options": [
+              {
+                "type": 1,
+                "name": "ban",
+                "description": "d",
+                "options": [
+                  {
+                    "type": 6,
+                    "name": "target",
+                    "description": "d"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "admin",
+        "description": "d",
+        "options": [
+          {
+            "type": 1,
+            "name": "sub",
+            "description": "d",
+            "options": [
+              {
+                "type": 1,
+                "name": "deeper",
+                "description": "d"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'admin' option 'sub' option 'deeper' nesting too deep (group -> subcommand is the maximum)"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "default_member_permissions": "8"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "default_member_permissions": "admin"
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' default_member_permissions must be a string of digits"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "default_member_permissions": 8
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' default_member_permissions must be a string of digits"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "integration_types": [
+          0,
+          1
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "integration_types": [
+          0,
+          2
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' integration_types must be a subset of {0, 1}"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "contexts": [
+          0,
+          1,
+          2
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "contexts": [
+          0,
+          3
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' contexts must be a subset of {0, 1, 2}"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "name_localizations": {
+          "en-US": "cmd",
+          "de": "befehl"
+        },
+        "description_localizations": {
+          "en-US": "A command"
+        }
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "name_localizations": {
+          "xx-YY": "cmd"
+        }
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' name_localizations has unknown locale 'xx-YY'"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "name_localizations": {
+          "en-US": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+        }
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' name_localizations['en-US'] must be 1-32 characters"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "cmd",
+        "description": "d",
+        "description_localizations": {
+          "en-US": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      }
+    ],
+    "errors": [
+      "demo: command 'cmd' description_localizations['en-US'] must be 1-100 characters"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "x",
+        "description": "d",
+        "integration_types": [
+          true
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'x' integration_types must be a subset of {0, 1}"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "x",
+        "description": "d",
+        "contexts": [
+          1.0
+        ]
+      }
+    ],
+    "errors": [
+      "demo: command 'x' contexts must be a subset of {0, 1, 2}"
+    ]
+  },
+  {
+    "commands": [
+      {
+        "name": "x",
+        "description": "d",
+        "integration_types": [
+          0,
+          1
+        ],
+        "contexts": [
+          0,
+          1,
+          2
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "commands": [
+      {
+        "name": "café",
+        "description": "A localized command",
+        "name_localizations": {
+          "fr": "café"
+        },
+        "description_localizations": {
+          "fr": "Une commande"
+        },
+        "options": [
+          {
+            "type": 3,
+            "name": "option-0",
+            "description": "Option 0",
+            "choices": [
+              {
+                "name": "Choice 0",
+                "value": "0"
+              },
+              {
+                "name": "Choice 1",
+                "value": "1"
+              },
+              {
+                "name": "Choice 2",
+                "value": "2"
+              },
+              {
+                "name": "Choice 3",
+                "value": "3"
+              },
+              {
+                "name": "Choice 4",
+                "value": "4"
+              },
+              {
+                "name": "Choice 5",
+                "value": "5"
+              },
+              {
+                "name": "Choice 6",
+                "value": "6"
+              },
+              {
+                "name": "Choice 7",
+                "value": "7"
+              },
+              {
+                "name": "Choice 8",
+                "value": "8"
+              },
+              {
+                "name": "Choice 9",
+                "value": "9"
+              },
+              {
+                "name": "Choice 10",
+                "value": "10"
+              },
+              {
+                "name": "Choice 11",
+                "value": "11"
+              },
+              {
+                "name": "Choice 12",
+                "value": "12"
+              },
+              {
+                "name": "Choice 13",
+                "value": "13"
+              },
+              {
+                "name": "Choice 14",
+                "value": "14"
+              },
+              {
+                "name": "Choice 15",
+                "value": "15"
+              },
+              {
+                "name": "Choice 16",
+                "value": "16"
+              },
+              {
+                "name": "Choice 17",
+                "value": "17"
+              },
+              {
+                "name": "Choice 18",
+                "value": "18"
+              },
+              {
+                "name": "Choice 19",
+                "value": "19"
+              },
+              {
+                "name": "Choice 20",
+                "value": "20"
+              },
+              {
+                "name": "Choice 21",
+                "value": "21"
+              },
+              {
+                "name": "Choice 22",
+                "value": "22"
+              },
+              {
+                "name": "Choice 23",
+                "value": "23"
+              },
+              {
+                "name": "Choice 24",
+                "value": "24"
+              }
+            ]
+          },
+          {
+            "type": 3,
+            "name": "option-1",
+            "description": "Option 1"
+          },
+          {
+            "type": 3,
+            "name": "option-2",
+            "description": "Option 2"
+          },
+          {
+            "type": 3,
+            "name": "option-3",
+            "description": "Option 3"
+          },
+          {
+            "type": 3,
+            "name": "option-4",
+            "description": "Option 4"
+          },
+          {
+            "type": 3,
+            "name": "option-5",
+            "description": "Option 5"
+          },
+          {
+            "type": 3,
+            "name": "option-6",
+            "description": "Option 6"
+          },
+          {
+            "type": 3,
+            "name": "option-7",
+            "description": "Option 7"
+          },
+          {
+            "type": 3,
+            "name": "option-8",
+            "description": "Option 8"
+          },
+          {
+            "type": 3,
+            "name": "option-9",
+            "description": "Option 9"
+          },
+          {
+            "type": 3,
+            "name": "option-10",
+            "description": "Option 10"
+          },
+          {
+            "type": 3,
+            "name": "option-11",
+            "description": "Option 11"
+          },
+          {
+            "type": 3,
+            "name": "option-12",
+            "description": "Option 12"
+          },
+          {
+            "type": 3,
+            "name": "option-13",
+            "description": "Option 13"
+          },
+          {
+            "type": 3,
+            "name": "option-14",
+            "description": "Option 14"
+          },
+          {
+            "type": 3,
+            "name": "option-15",
+            "description": "Option 15"
+          },
+          {
+            "type": 3,
+            "name": "option-16",
+            "description": "Option 16"
+          },
+          {
+            "type": 3,
+            "name": "option-17",
+            "description": "Option 17"
+          },
+          {
+            "type": 3,
+            "name": "option-18",
+            "description": "Option 18"
+          },
+          {
+            "type": 3,
+            "name": "option-19",
+            "description": "Option 19"
+          },
+          {
+            "type": 3,
+            "name": "option-20",
+            "description": "Option 20"
+          },
+          {
+            "type": 3,
+            "name": "option-21",
+            "description": "Option 21"
+          },
+          {
+            "type": 3,
+            "name": "option-22",
+            "description": "Option 22"
+          },
+          {
+            "type": 3,
+            "name": "option-23",
+            "description": "Option 23"
+          },
+          {
+            "type": 3,
+            "name": "option-24",
+            "description": "Option 24"
+          }
+        ]
+      },
+      {
+        "name": "group",
+        "description": "Group",
+        "options": [
+          {
+            "type": 2,
+            "name": "section",
+            "description": "Section",
+            "options": [
+              {
+                "type": 1,
+                "name": "run",
+                "description": "Run"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Report User",
+        "type": 2
+      },
+      {
+        "name": "Pin Message",
+        "type": 3
+      }
+    ],
+    "errors": []
+  }
+]

@@ -1,11 +1,16 @@
 #include <aws/core/Aws.h>
 #include <aws/core/client/ClientConfiguration.h>
+#include <aws/core/client/DefaultRetryStrategy.h>
 #include <aws/lambda/LambdaClient.h>
 #include <aws/lambda/model/InvocationType.h>
 #include <aws/lambda/model/InvokeRequest.h>
 #include <aws/lambda-runtime/runtime.h>
+#include <discord_interactions/autocomplete.hpp>
 #include <discord_interactions/interaction.hpp>
 #include <discord_interactions/json_access.hpp>
+#include <discord_interactions/routing.hpp>
+#include <discord_interactions/signature.hpp>
+#include <discord_interactions/lambda_client.hpp>
 #include <nlohmann/json.hpp>
 #include <sodium.h>
 
@@ -13,6 +18,7 @@
 #include <array>
 #include <cctype>
 #include <cstdlib>
+#include <ctime>
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -26,6 +32,7 @@ namespace {
 
 Aws::SDKOptions g_sdk_options{};
 std::shared_ptr<Aws::Lambda::LambdaClient> g_lambda_client{};
+std::shared_ptr<Aws::Lambda::LambdaClient> g_sync_lambda_client{};
 
 std::string header_value(const json& headers, const std::string& key) {
     if (!headers.is_object()) {
@@ -68,17 +75,11 @@ bool verify_signature(const std::string& public_key_hex,
     std::array<unsigned char, crypto_sign_PUBLICKEYBYTES> public_key{};
     std::array<unsigned char, crypto_sign_BYTES> signature{};
 
-    // cppcheck's experimental bug hunting cannot prove that value-initialized
-    // std::array storage and std::string::c_str() buffers are initialized at
-    // these C-API boundaries; both are guaranteed by the language. Suppressed
-    // inline so the pre-commit checks stay meaningful for real findings.
-    // cppcheck-suppress [bughuntingUninit, unmatchedSuppression]
     if (sodium_hex2bin(public_key.data(), public_key.size(), public_key_hex.c_str(),
                        public_key_hex.size(), nullptr, nullptr, nullptr) != 0) {
         return false;
     }
 
-    // cppcheck-suppress [bughuntingUninit, unmatchedSuppression]
     if (sodium_hex2bin(signature.data(), signature.size(), signature_hex.c_str(),
                        signature_hex.size(), nullptr, nullptr, nullptr) != 0) {
         return false;
@@ -86,12 +87,9 @@ bool verify_signature(const std::string& public_key_hex,
 
     const std::string signed_message = timestamp + body;
     return crypto_sign_verify_detached(
-               // cppcheck-suppress [bughuntingUninit, unmatchedSuppression]
                signature.data(),
-               // cppcheck-suppress [bughuntingUninit, unmatchedSuppression]
                reinterpret_cast<const unsigned char*>(signed_message.c_str()),
                signed_message.size(),
-               // cppcheck-suppress [bughuntingUninit, unmatchedSuppression]
                public_key.data()) == 0;
 }
 
@@ -112,8 +110,9 @@ void configure_lambda_client(Aws::Client::ClientConfiguration& config) {
     config.region = require_env("AWS_REGION");
     config.caFile = "/etc/pki/tls/certs/ca-bundle.crt";
     config.enableTcpKeepAlive = true;
-    config.connectTimeoutMs = 3000;
-    config.requestTimeoutMs = 10000;
+    config.connectTimeoutMs = 500;
+    config.requestTimeoutMs = 2500;
+    config.retryStrategy = Aws::MakeShared<Aws::Client::DefaultRetryStrategy>("ingress", 0);
 
     const char* endpoint = std::getenv("AWS_LAMBDA_ENDPOINT");
     if (endpoint != nullptr && *endpoint != '\0') {
@@ -123,13 +122,7 @@ void configure_lambda_client(Aws::Client::ClientConfiguration& config) {
     }
 }
 
-// Manifest-driven ephemeral defer (T3.2, AD-5). The generated Terraform emits
-// the merged, comma-separated allowlist of command paths into the optional
-// DISCORD_EPHEMERAL_DEFER_ROUTES env var; the ingress only parses that env var
-// and never reads manifests at runtime. CHAT_INPUT commands match on the full
-// derived command path ("account link"); context menu commands (data.type 2/3)
-// apply the same allowlist check using the raw command name ("Report User") —
-// the simplest rule consistent with exact-path matching.
+// Match full slash-command paths and raw context-menu names as ingress receives them.
 bool ephemeral_defer_requested(const json& interaction) {
     const char* csv = std::getenv("DISCORD_EPHEMERAL_DEFER_ROUTES");
     if (csv == nullptr || *csv == '\0') {
@@ -154,10 +147,6 @@ bool ephemeral_defer_requested(const json& interaction) {
             discord_interactions::get_if<std::string>(*data, "name").value_or("");
     }
 
-    // csv is guarded non-null and non-empty above; bug hunting cannot see
-    // through the getenv contract (same class of false positive as in
-    // verify_signature).
-    // cppcheck-suppress [bughuntingUninit, unmatchedSuppression]
     return discord_interactions::route_in_csv_allowlist(command_path, csv);
 }
 
@@ -230,8 +219,34 @@ invocation_response handler(const invocation_request& request) {
             return make_proxy_response(401, json{{"error", "invalid request signature"}});
         }
 
-        const json interaction = json::parse(body);
+        if (!should_skip_signature_verification() &&
+            !discord_interactions::timestamp_is_fresh(timestamp, std::time(nullptr))) {
+            return make_proxy_response(401, json{{"error", "invalid request signature"}});
+        }
+
+        json interaction = json::parse(body);
         const int type = interaction.value("type", 0);
+
+        // Never trust a caller-supplied internal dispatch marker.
+        if (interaction.is_object()) interaction.erase("__lambdacord_sync");
+        const char* sync_csv = std::getenv("DISCORD_SYNC_RESPONSE_ROUTES");
+        if (discord_interactions::sync_route_listed(sync_csv == nullptr ? "" : sync_csv, interaction)) {
+            interaction["__lambdacord_sync"] = true;
+            try {
+                const auto response = discord_interactions::invoke_sync(*g_sync_lambda_client,
+                    type == 2 ? "discord-application-command-handler" : "discord-message-component-handler",
+                    interaction);
+                if (!discord_interactions::valid_sync_response(type, response)) {
+                    throw std::runtime_error("invalid synchronous interaction response");
+                }
+                return make_proxy_response(200, response);
+            } catch (const std::exception& ex) {
+                std::cerr << "sync ingress failed: " << ex.what() << "\n";
+            } catch (...) {
+                std::cerr << "sync ingress failed: unknown error\n";
+            }
+            return make_proxy_response(200, discord_interactions::sync_unavailable_response());
+        }
 
         switch (type) {
         case 1:
@@ -248,12 +263,26 @@ invocation_response handler(const invocation_request& request) {
             invoke_async("discord-message-component-handler", interaction);
             return make_proxy_response(200, json{{"type", 6}});
         case 4:
-            return make_proxy_response(
-                200,
-                invoke_sync("discord-autocomplete-handler", interaction));
-        case 5:
+            try {
+                const auto response = invoke_sync("discord-autocomplete-handler", interaction);
+                if (!discord_interactions::valid_autocomplete_worker_response("", response))
+                    throw std::runtime_error("invalid autocomplete response");
+                return make_proxy_response(200, discord_interactions::sanitize_autocomplete_response(response));
+            } catch (const std::exception& ex) {
+                std::cerr << "autocomplete ingress failed: " << ex.what() << "\n";
+                return make_proxy_response(200, discord_interactions::empty_autocomplete_response());
+            } catch (...) {
+                std::cerr << "autocomplete ingress failed: unknown error\n";
+                return make_proxy_response(200, discord_interactions::empty_autocomplete_response());
+            }
+        case 5: {
             invoke_async("discord-modal-handler", interaction);
-            return make_proxy_response(200, json{{"type", 5}});
+            json ack{{"type", 5}};
+            const char* csv = std::getenv("DISCORD_EPHEMERAL_DEFER_MODALS");
+            if (csv && discord_interactions::modal_ephemeral_requested(csv, interaction))
+                ack["data"] = json{{"flags", 64}};
+            return make_proxy_response(200, ack);
+        }
         default:
             return make_proxy_response(400, json{{"error", "unsupported interaction type"}});
         }
@@ -275,7 +304,13 @@ int main() {
     configure_lambda_client(config);
     g_lambda_client = std::make_shared<Aws::Lambda::LambdaClient>(config);
 
+    config.connectTimeoutMs = 300;
+    config.requestTimeoutMs = 2000;
+    config.retryStrategy = Aws::MakeShared<Aws::Client::DefaultRetryStrategy>("sync-ingress", 0);
+    g_sync_lambda_client = std::make_shared<Aws::Lambda::LambdaClient>(config);
+
     run_handler(handler);
+    g_sync_lambda_client.reset();
     g_lambda_client.reset();
     Aws::ShutdownAPI(g_sdk_options);
     return 0;
